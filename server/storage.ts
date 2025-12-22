@@ -1,37 +1,134 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  users, campaigns, tiers, backings,
+  type User, type InsertUser, 
+  type Campaign, type InsertCampaign,
+  type Tier, type InsertTier,
+  type Backing, type InsertBacking
+} from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
+  // Users
+  getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+
+  // Campaigns
+  getCampaigns(filters?: { category?: string, creatorId?: number }): Promise<Campaign[]>;
+  getCampaign(id: number): Promise<Campaign | undefined>;
+  createCampaign(campaign: InsertCampaign): Promise<Campaign>;
+  updateCampaignFunding(id: number, amountToAdd: number): Promise<void>;
+
+  // Tiers
+  getTiers(campaignId: number): Promise<Tier[]>;
+  createTier(tier: InsertTier): Promise<Tier>;
+
+  // Backings
+  createBacking(backing: InsertBacking): Promise<Backing>;
+  getBackingsByUser(userId: number): Promise<Backing[]>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private users: Map<number, User>;
+  private campaigns: Map<number, Campaign>;
+  private tiers: Map<number, Tier>;
+  private backings: Map<number, Backing>;
+  
+  private userIdCounter = 1;
+  private campaignIdCounter = 1;
+  private tierIdCounter = 1;
+  private backingIdCounter = 1;
 
   constructor() {
     this.users = new Map();
+    this.campaigns = new Map();
+    this.tiers = new Map();
+    this.backings = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
+  // Users
+  async getUser(id: number): Promise<User | undefined> {
     return this.users.get(id);
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    return Array.from(this.users.values()).find(u => u.username === username);
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
+    const id = this.userIdCounter++;
     const user: User = { ...insertUser, id };
     this.users.set(id, user);
     return user;
+  }
+
+  // Campaigns
+  async getCampaigns(filters?: { category?: string, creatorId?: number }): Promise<Campaign[]> {
+    let all = Array.from(this.campaigns.values());
+    if (filters?.category) {
+      all = all.filter(c => c.category === filters.category);
+    }
+    if (filters?.creatorId) {
+      all = all.filter(c => c.creatorId === filters.creatorId);
+    }
+    return all;
+  }
+
+  async getCampaign(id: number): Promise<Campaign | undefined> {
+    return this.campaigns.get(id);
+  }
+
+  async createCampaign(insertCampaign: InsertCampaign): Promise<Campaign> {
+    const id = this.campaignIdCounter++;
+    const campaign: Campaign = { 
+      ...insertCampaign, 
+      id, 
+      currentAmount: 0 
+    };
+    this.campaigns.set(id, campaign);
+    
+    // Create default tiers for the demo
+    await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you!", amount: 10 });
+    await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product early.", amount: 50 });
+    await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed poster.", amount: 100 });
+    
+    return campaign;
+  }
+
+  async updateCampaignFunding(id: number, amountToAdd: number): Promise<void> {
+    const campaign = this.campaigns.get(id);
+    if (campaign) {
+      campaign.currentAmount += amountToAdd;
+      this.campaigns.set(id, campaign);
+    }
+  }
+
+  // Tiers
+  async getTiers(campaignId: number): Promise<Tier[]> {
+    return Array.from(this.tiers.values()).filter(t => t.campaignId === campaignId);
+  }
+
+  async createTier(insertTier: InsertTier): Promise<Tier> {
+    const id = this.tierIdCounter++;
+    const tier: Tier = { ...insertTier, id };
+    this.tiers.set(id, tier);
+    return tier;
+  }
+
+  // Backings
+  async createBacking(insertBacking: InsertBacking): Promise<Backing> {
+    const id = this.backingIdCounter++;
+    const backing: Backing = { ...insertBacking, id };
+    this.backings.set(id, backing);
+    
+    // Update campaign funding
+    await this.updateCampaignFunding(insertBacking.campaignId, insertBacking.amount);
+    
+    return backing;
+  }
+
+  async getBackingsByUser(userId: number): Promise<Backing[]> {
+    return Array.from(this.backings.values()).filter(b => b.userId === userId);
   }
 }
 

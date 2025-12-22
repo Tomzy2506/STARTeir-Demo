@@ -1,16 +1,183 @@
+
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
+import session from "express-session";
+import MemoryStore from "memorystore";
+
+const SessionStore = MemoryStore(session);
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // Setup Session
+  app.use(
+    session({
+      store: new SessionStore({ checkPeriod: 86400000 }),
+      secret: "demo-secret-key",
+      resave: false,
+      saveUninitialized: false,
+      cookie: { secure: false } // Set to true if using https
+    })
+  );
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Helper to check auth
+  const requireAuth = (req: any, res: any, next: any) => {
+    if (!req.session.userId) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+    next();
+  };
+
+  // Auth Routes
+  app.post(api.auth.signup.path, async (req, res) => {
+    try {
+      const input = api.auth.signup.input.parse(req.body);
+      const existing = await storage.getUserByUsername(input.username);
+      if (existing) {
+        return res.status(400).json({ message: "Username already exists" });
+      }
+      const user = await storage.createUser(input);
+      req.session.userId = user.id;
+      res.status(201).json(user);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ message: err.errors[0].message });
+      }
+    }
+  });
+
+  app.post(api.auth.login.path, async (req, res) => {
+    try {
+      const input = api.auth.login.input.parse(req.body);
+      const user = await storage.getUserByUsername(input.username);
+      if (!user || user.password !== input.password) {
+        return res.status(401).json({ message: "Invalid credentials" });
+      }
+      req.session.userId = user.id;
+      res.json(user);
+    } catch (err) {
+      res.status(400).json({ message: "Invalid input" });
+    }
+  });
+
+  app.post(api.auth.logout.path, (req, res) => {
+    req.session.destroy(() => {
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get(api.auth.me.path, async (req, res) => {
+    if (!req.session.userId) {
+      return res.json(null);
+    }
+    const user = await storage.getUser(req.session.userId);
+    res.json(user || null);
+  });
+
+  // Campaign Routes
+  app.get(api.campaigns.list.path, async (req, res) => {
+    const category = req.query.category as string | undefined;
+    const creatorId = req.query.creatorId ? Number(req.query.creatorId) : undefined;
+    const campaigns = await storage.getCampaigns({ category, creatorId });
+    res.json(campaigns);
+  });
+
+  app.get(api.campaigns.get.path, async (req, res) => {
+    const campaign = await storage.getCampaign(Number(req.params.id));
+    if (!campaign) {
+      return res.status(404).json({ message: "Campaign not found" });
+    }
+    res.json(campaign);
+  });
+
+  app.post(api.campaigns.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.campaigns.create.input.parse(req.body);
+      const campaign = await storage.createCampaign({
+        ...input,
+        creatorId: req.session.userId
+      });
+      res.status(201).json(campaign);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ message: err.errors[0].message });
+      }
+    }
+  });
+
+  // Tiers Routes
+  app.get(api.tiers.list.path, async (req, res) => {
+    const tiers = await storage.getTiers(Number(req.params.id));
+    res.json(tiers);
+  });
+
+  // Backing Routes
+  app.post(api.backings.create.path, requireAuth, async (req, res) => {
+    try {
+      const input = api.backings.create.input.parse(req.body);
+      const backing = await storage.createBacking({
+        ...input,
+        userId: req.session.userId
+      });
+      res.status(201).json(backing);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        res.status(400).json({ message: err.errors[0].message });
+      }
+    }
+  });
+
+  app.get(api.backings.list.path, requireAuth, async (req, res) => {
+    const backings = await storage.getBackingsByUser(req.session.userId);
+    res.json(backings);
+  });
+
+  // Seed Data
+  await seedDatabase();
 
   return httpServer;
+}
+
+async function seedDatabase() {
+  const existing = await storage.getCampaigns();
+  if (existing.length === 0) {
+    // Create a demo user
+    const demoUser = await storage.createUser({ 
+      username: "demo", 
+      password: "password" 
+    });
+
+    // Create campaigns
+    await storage.createCampaign({
+      title: "Eco-Friendly Coffee Cup",
+      category: "Design",
+      description: "A reusable cup made from recycled coffee grounds.",
+      goalAmount: 5000,
+      imageUrl: "https://images.unsplash.com/photo-1517260739337-6799d239ce83?auto=format&fit=crop&q=80&w=1000",
+      creatorId: demoUser.id
+    });
+
+    await storage.createCampaign({
+      title: "Indie Board Game: The Quest",
+      category: "Games",
+      description: "An adventure board game for 2-4 players set in a fantasy world.",
+      goalAmount: 12000,
+      imageUrl: "https://images.unsplash.com/photo-1610890716271-e7466f117a44?auto=format&fit=crop&q=80&w=1000",
+      creatorId: demoUser.id
+    });
+
+    await storage.createCampaign({
+      title: "Smart Home Garden",
+      category: "Technology",
+      description: "Automated indoor garden system for growing herbs and vegetables.",
+      goalAmount: 25000,
+      imageUrl: "https://images.unsplash.com/photo-1584473457406-6240486418e9?auto=format&fit=crop&q=80&w=1000",
+      creatorId: demoUser.id
+    });
+  }
 }

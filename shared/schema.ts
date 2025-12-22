@@ -1,18 +1,51 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+
+import { pgTable, text, serial, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const campaigns = pgTable("campaigns", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull(),
+  description: text("description").notNull(),
+  goalAmount: integer("goal_amount").notNull(),
+  currentAmount: integer("current_amount").default(0).notNull(),
+  imageUrl: text("image_url"),
+  creatorId: integer("creator_id").notNull(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+export const tiers = pgTable("tiers", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  amount: integer("amount").notNull(),
+});
+
+export const backings = pgTable("backings", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  campaignId: integer("campaign_id").notNull(),
+  amount: integer("amount").notNull(),
+  tierId: integer("tier_id"),
+});
+
+export const insertUserSchema = createInsertSchema(users).omit({ id: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true });
+export const insertTierSchema = createInsertSchema(tiers).omit({ id: true });
+export const insertBackingSchema = createInsertSchema(backings).omit({ id: true });
+
 export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
+export type Tier = typeof tiers.$inferSelect;
+export type InsertTier = z.infer<typeof insertTierSchema>;
+export type Backing = typeof backings.$inferSelect;
+export type InsertBacking = z.infer<typeof insertBackingSchema>;
