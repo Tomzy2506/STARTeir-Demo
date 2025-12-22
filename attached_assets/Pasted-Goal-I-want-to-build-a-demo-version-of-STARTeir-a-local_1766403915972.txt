@@ -1,0 +1,81 @@
+Goal: I want to build a demo version of STARTeir, a localized crowdfunding platform for Ireland and the UK. The demo should include a functional frontend and backend, but it does not need to handle real payments yet. The AI should generate code using HTML, CSS, JavaScript (React or vanilla) for frontend, and Node.js/Express or Python/Flask for backend with a simple database (like SQLite or an in-memory JS object) for demo purposes. I want it fully interactive for a small set of demo projects.
+
+Requirements:
+
+Landing Page (index.html / React homepage)
+
+Header with logo/title "STARTeir" linking to home
+
+Navigation bar linking to: Home, Discover, Start Campaign, Login/Signup
+
+Hero section with a catchy tagline and buttons for "Explore Projects" and "Start a Campaign"
+
+Featured campaigns section with 3 sample demo projects (title, category, goal, amount funded, progress bar)
+
+Discover Page
+
+Grid layout with 3+ sample campaigns
+
+Each card should link to a project detail page
+
+Display progress bars dynamically based on funding percentage
+
+Project Detail Page
+
+Display campaign title, category, description, goal, funded amount, progress bar
+
+List 3 reward tiers
+
+Include a "Back This Project" button (demo, does not need actual payment)
+
+Start Campaign Page / Form
+
+Form fields: title, category, funding goal, description, image upload (optional)
+
+Submit button stores project data in a temporary demo database (or memory object)
+
+Login/Signup Page
+
+Demo authentication using username/password stored in memory or localStorage
+
+After signup/login, redirect user to dashboard
+
+User Dashboard (Demo)
+
+List of campaigns created by the user
+
+List of campaigns backed by the user
+
+Progress and status for each campaign
+
+Styling
+
+Modern, colorful, consistent design
+
+Use CSS (or a lightweight library like Tailwind or Bootstrap if easier)
+
+Hover effects on buttons/cards and progress bars
+
+Backend / Demo Database
+
+Simple Express.js or Flask server
+
+Endpoints for: /login, /signup, /create-campaign, /get-campaigns
+
+Store data in memory or a simple JSON file for the demo
+
+Bonus (Optional)
+
+Filter campaigns by category on the discover page
+
+Show dynamic updates of funding progress when backing demo projects
+
+Output:
+
+Generate a fully functional demo app with linked pages and in-memory storage
+
+Include all HTML, CSS, JS, and backend files ready to run on Replit
+
+Include instructions for running the app (npm install, npm start or python app.py)
+
+Make it easy for a beginner to understand, with comments in the code explaining the logic.
