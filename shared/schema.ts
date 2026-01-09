@@ -1,5 +1,5 @@
 
-import { pgTable, text, serial, integer, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -18,6 +18,8 @@ export const campaigns = pgTable("campaigns", {
   currentAmount: integer("current_amount").default(0).notNull(),
   imageUrl: text("image_url"),
   creatorId: integer("creator_id").notNull(),
+  transparencyInfo: text("transparency_info"),
+  milestones: jsonb("milestones").$type<{ title: string; target: number; completed: boolean }[]>(),
 });
 
 export const tiers = pgTable("tiers", {

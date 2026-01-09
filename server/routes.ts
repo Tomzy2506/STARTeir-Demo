@@ -154,6 +154,21 @@ async function seedDatabase() {
 
     // Create campaigns
     await storage.createCampaign({
+      title: "Mochlann",
+      category: "Clothing",
+      description: "Mochlann is a heritage-meets-modern clothing brand dedicated to preserving and revitalizing Irish textile traditions. Our garments blend centuries-old craft with contemporary silhouettes.",
+      goalAmount: 15000,
+      imageUrl: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&q=80&w=1000",
+      creatorId: demoUser.id,
+      transparencyInfo: "We source our wool from local Irish farms and use natural dyes. Our production takes place in a small workshop in Co. Donegal, ensuring fair wages and ethical craft.",
+      milestones: [
+        { title: "Sourcing Raw Materials", target: 5000, completed: true },
+        { title: "Prototype Development", target: 8000, completed: true },
+        { title: "Main Production Run", target: 15000, completed: false }
+      ]
+    });
+
+    await storage.createCampaign({
       title: "Eco-Friendly Coffee Cup",
       category: "Design",
       description: "A reusable cup made from recycled coffee grounds.",

@@ -87,10 +87,16 @@ export class MemStorage implements IStorage {
     };
     this.campaigns.set(id, campaign);
     
-    // Create default tiers for the demo
-    await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you!", amount: 10 });
-    await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product early.", amount: 50 });
-    await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed poster.", amount: 100 });
+    // Create default tiers for the demo if none provided or specifically for Mochlann
+    if (insertCampaign.title === "Mochlann") {
+      await this.createTier({ campaignId: id, title: "Supporter", description: "A digital thank you and exclusive updates.", amount: 10 });
+      await this.createTier({ campaignId: id, title: "Heritage Tee", description: "Organic cotton t-shirt with traditional Irish embroidery.", amount: 45 });
+      await this.createTier({ campaignId: id, title: "Aran Fusion Knit", description: "A limited edition modern take on the classic Aran sweater.", amount: 120 });
+    } else {
+      await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you!", amount: 10 });
+      await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product early.", amount: 50 });
+      await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed poster.", amount: 100 });
+    }
     
     return campaign;
   }
