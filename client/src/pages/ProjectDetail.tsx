@@ -1,3 +1,4 @@
+import { Input } from "@/components/ui/input";
 import { Navbar } from "@/components/Navbar";
 import { useCampaign, useTiers, useBackProject } from "@/hooks/use-campaigns";
 import { useRoute } from "wouter";
@@ -98,13 +99,44 @@ export default function ProjectDetail() {
               <h3 className="text-2xl font-bold font-display">About this project</h3>
               <p>
                 {campaign.description}
-                <br /><br />
-                This is a demo project description. In a real application, creators would use a rich text editor 
-                to tell their story, add images, and format their campaign pitch. 
-                <br /><br />
-                We believe in transparency and creativity. By backing this project, you are helping bring a 
-                unique idea to life. Join us on this journey!
               </p>
+
+              {campaign.transparencyInfo && (
+                <div className="mt-8 p-6 bg-primary/5 rounded-xl border border-primary/10">
+                  <h4 className="text-xl font-bold font-display flex items-center gap-2 mb-3">
+                    <AlertCircle className="w-5 h-5 text-primary" />
+                    Transparency & Ethics
+                  </h4>
+                  <p className="text-base text-muted-foreground m-0">
+                    {campaign.transparencyInfo}
+                  </p>
+                </div>
+              )}
+
+              {campaign.milestones && campaign.milestones.length > 0 && (
+                <div className="mt-8">
+                  <h4 className="text-xl font-bold font-display mb-4">Milestones</h4>
+                  <div className="space-y-4">
+                    {campaign.milestones.map((milestone, idx) => (
+                      <div key={idx} className="flex items-start gap-4 p-4 rounded-lg bg-muted/50 border">
+                        <div className="mt-1">
+                          {milestone.completed ? (
+                            <CheckCircle2 className="w-5 h-5 text-green-500" />
+                          ) : (
+                            <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30" />
+                          )}
+                        </div>
+                        <div>
+                          <p className={`font-semibold ${milestone.completed ? 'text-foreground' : 'text-muted-foreground'}`}>
+                            {milestone.title}
+                          </p>
+                          <p className="text-sm text-muted-foreground">Target: ${milestone.target.toLocaleString()}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
