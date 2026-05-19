@@ -199,20 +199,26 @@ export async function registerRoutes(
 async function seedDatabase() {
   const existing = await storage.getCampaigns();
   if (existing.length === 0) {
-    // Create a demo user
+    // Mo Chlann owner account
+    const moclannUser = await storage.createUser({
+      username: "moclann",
+      password: "MoClann2025"
+    });
+
+    // Demo user for other campaigns
     const demoUser = await storage.createUser({ 
       username: "demo", 
       password: "password" 
     });
 
-    // Create campaigns
+    // Mo Chlann campaign — owned by moclannUser
     await storage.createCampaign({
       title: "Mo Chlann",
       category: "Clothing",
       description: "Mochlann is a heritage-meets-modern clothing brand dedicated to preserving and revitalizing Irish textile traditions. Our garments blend centuries-old craft with contemporary silhouettes.",
       goalAmount: 15000,
       imageUrl: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&q=80&w=1000",
-      creatorId: demoUser.id,
+      creatorId: moclannUser.id,
       transparencyInfo: "We source our wool from local Irish farms and use natural dyes. Our production takes place in a small workshop in Co. Donegal, ensuring fair wages and ethical craft.",
       milestones: [
         { title: "Sourcing Raw Materials", target: 5000, completed: true },

@@ -44,7 +44,11 @@ export default function Admin() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
-  const { data: campaigns = [], isLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
+  const { data: campaigns = [], isLoading } = useQuery<Campaign[]>({
+    queryKey: ["/api/campaigns", user?.id],
+    queryFn: () => fetch(`/api/campaigns?creatorId=${user.id}`).then(r => r.json()),
+    enabled: !!user,
+  });
 
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
