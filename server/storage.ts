@@ -17,6 +17,8 @@ export interface IStorage {
   getCampaigns(filters?: { category?: string, creatorId?: number }): Promise<Campaign[]>;
   getCampaign(id: number): Promise<Campaign | undefined>;
   createCampaign(campaign: InsertCampaign): Promise<Campaign>;
+  updateCampaign(id: number, updates: Partial<InsertCampaign>): Promise<Campaign | undefined>;
+  deleteCampaign(id: number): Promise<void>;
   updateCampaignFunding(id: number, amountToAdd: number): Promise<void>;
 
   // Tiers
@@ -88,8 +90,7 @@ export class MemStorage implements IStorage {
     };
     this.campaigns.set(id, campaign);
     
-    // Create default tiers for the demo if none provided or specifically for Mochlann
-    if (insertCampaign.title === "Mochlann") {
+    if (insertCampaign.title === "Mo Chlann") {
       await this.createTier({ campaignId: id, title: "Supporter", description: "A digital thank you and exclusive updates.", amount: 10 });
       await this.createTier({ campaignId: id, title: "Heritage Tee", description: "Organic cotton t-shirt with traditional Irish embroidery.", amount: 45 });
       await this.createTier({ campaignId: id, title: "Aran Fusion Knit", description: "A limited edition modern take on the classic Aran sweater.", amount: 120 });
@@ -100,6 +101,20 @@ export class MemStorage implements IStorage {
     }
     
     return campaign;
+  }
+
+  async updateCampaign(id: number, updates: Partial<InsertCampaign>): Promise<Campaign | undefined> {
+    const campaign = this.campaigns.get(id);
+    if (!campaign) return undefined;
+    const updated = { ...campaign, ...updates };
+    this.campaigns.set(id, updated);
+    return updated;
+  }
+
+  async deleteCampaign(id: number): Promise<void> {
+    this.campaigns.delete(id);
+    const tierIds = Array.from(this.tiers.values()).filter(t => t.campaignId === id).map(t => t.id);
+    tierIds.forEach(tid => this.tiers.delete(tid));
   }
 
   async updateCampaignFunding(id: number, amountToAdd: number): Promise<void> {

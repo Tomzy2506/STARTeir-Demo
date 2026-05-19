@@ -110,6 +110,27 @@ export async function registerRoutes(
     }
   });
 
+  // Admin Campaign Routes
+  app.patch('/api/admin/campaigns/:id', requireAuth, async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const campaign = await storage.getCampaign(id);
+      if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+      const updated = await storage.updateCampaign(id, req.body);
+      res.json(updated);
+    } catch (err) {
+      res.status(400).json({ message: "Invalid input" });
+    }
+  });
+
+  app.delete('/api/admin/campaigns/:id', requireAuth, async (req, res) => {
+    const id = Number(req.params.id);
+    const campaign = await storage.getCampaign(id);
+    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+    await storage.deleteCampaign(id);
+    res.json({ message: "Deleted" });
+  });
+
   // Tiers Routes
   app.get(api.tiers.list.path, async (req, res) => {
     const tiers = await storage.getTiers(Number(req.params.id));
@@ -154,7 +175,7 @@ async function seedDatabase() {
 
     // Create campaigns
     await storage.createCampaign({
-      title: "Mochlann",
+      title: "Mo Chlann",
       category: "Clothing",
       description: "Mochlann is a heritage-meets-modern clothing brand dedicated to preserving and revitalizing Irish textile traditions. Our garments blend centuries-old craft with contemporary silhouettes.",
       goalAmount: 15000,
@@ -182,7 +203,7 @@ async function seedDatabase() {
       category: "Games",
       description: "An adventure board game for 2-4 players set in a fantasy world.",
       goalAmount: 12000,
-      imageUrl: "https://images.unsplash.com/photo-1610890716271-e7466f117a44?auto=format&fit=crop&q=80&w=1000",
+      imageUrl: "https://images.unsplash.com/photo-1632501641765-e568d28b0015?auto=format&fit=crop&q=80&w=1000",
       creatorId: demoUser.id
     });
 
