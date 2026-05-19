@@ -33,33 +33,6 @@ export class MemStorage implements IStorage {
   private campaigns: Map<number, Campaign>;
   private tiers: Map<number, Tier>;
   private backings: Map<number, Backing>;
-  private async seedDemoCampaign() {
-    // Prevent duplicate seeding on hot reload
-    if (this.campaigns.size > 0) return;
-
-    const creator = await this.createUser({
-      username: "mochlann",
-      password: "demo123" // demo only
-    });
-
-    const campaign = await this.createCampaign({
-      title: "Mochlann",
-      description: `
-  Mochlann is an Irish clothing brand rooted in family, heritage, 
-  and modern Irish culture.
-
-  This campaign funds our first ethical production run, packaging,
-  and storytelling content celebrating Irish identity.
-      `,
-      category: "Fashion",
-      goalAmount: 12000,
-      creatorId: creator.id,
-      imageUrl: "https://images.unsplash.com/photo-1520975916090-3105956dac38"
-    });
-
-    // Fake early traction for demo realism
-    await this.updateCampaignFunding(campaign.id, 4200);
-  }
   
   private userIdCounter = 1;
   private campaignIdCounter = 1;
@@ -72,8 +45,6 @@ export class MemStorage implements IStorage {
     this.tiers = new Map();
     this.backings = new Map();
 
-    // Seed demo data
-    this.seedDemoCampaign();
   }
 
   // Users
