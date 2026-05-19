@@ -6,6 +6,27 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import session from "express-session";
 import MemoryStore from "memorystore";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+
+const uploadsDir = path.resolve(process.cwd(), "uploads");
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadsDir),
+    filename: (_req, file, cb) => {
+      const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+      cb(null, unique + path.extname(file.originalname));
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith("image/")) cb(null, true);
+    else cb(new Error("Only image files are allowed"));
+  },
+});
 
 const SessionStore = MemoryStore(session);
 
@@ -108,6 +129,17 @@ export async function registerRoutes(
         res.status(400).json({ message: err.errors[0].message });
       }
     }
+  });
+
+  // Serve uploaded images as static files
+  const express = await import("express");
+  app.use("/uploads", express.default.static(uploadsDir));
+
+  // Image Upload Route
+  app.post("/api/upload", requireAuth, upload.single("image"), (req: any, res: any) => {
+    if (!req.file) return res.status(400).json({ message: "No file uploaded" });
+    const url = `/uploads/${req.file.filename}`;
+    res.json({ url });
   });
 
   // Admin Campaign Routes

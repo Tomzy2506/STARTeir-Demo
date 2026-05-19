@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
@@ -25,7 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Trash2, ImageIcon, LogOut } from "lucide-react";
+import { Pencil, Trash2, ImageIcon, LogOut, Upload, Link } from "lucide-react";
 
 const CATEGORIES = ["Clothing", "Technology", "Design", "Games", "Art", "Music", "Film"];
 
@@ -41,6 +41,7 @@ type EditForm = {
 export default function Admin() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
   const { data: campaigns = [], isLoading } = useQuery<Campaign[]>({ queryKey: ["/api/campaigns"] });
@@ -50,6 +51,8 @@ export default function Admin() {
   const [form, setForm] = useState<EditForm>({
     title: "", category: "", description: "", goalAmount: "", imageUrl: "", transparencyInfo: ""
   });
+  const [imageTab, setImageTab] = useState<"upload" | "url">("upload");
+  const [isUploading, setIsUploading] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<Campaign> }) =>
@@ -79,6 +82,7 @@ export default function Admin() {
 
   function openEdit(campaign: Campaign) {
     setEditingCampaign(campaign);
+    setImageTab("upload");
     setForm({
       title: campaign.title,
       category: campaign.category,
@@ -87,6 +91,25 @@ export default function Admin() {
       imageUrl: campaign.imageUrl ?? "",
       transparencyInfo: campaign.transparencyInfo ?? "",
     });
+  }
+
+  async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await fetch("/api/upload", { method: "POST", body: formData });
+      if (!res.ok) throw new Error("Upload failed");
+      const { url } = await res.json();
+      setForm(f => ({ ...f, imageUrl: url }));
+      toast({ title: "Image uploaded", description: "Your image is ready." });
+    } catch {
+      toast({ title: "Upload failed", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+    }
   }
 
   function handleSave() {
@@ -267,24 +290,100 @@ export default function Admin() {
               />
             </div>
 
-            <div className="grid gap-1.5">
-              <Label htmlFor="admin-image">Image URL</Label>
-              <Input
-                id="admin-image"
-                placeholder="https://..."
-                value={form.imageUrl}
-                onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
-                data-testid="input-image-url"
-              />
-              {form.imageUrl && (
-                <img
-                  src={form.imageUrl}
-                  alt="Preview"
-                  className="w-full h-40 object-cover rounded-lg mt-1"
-                  onError={e => (e.currentTarget.style.display = "none")}
-                />
+            {/* Image Section */}
+            <div className="grid gap-2">
+              <Label>Campaign Image</Label>
+
+              {/* Tab switcher */}
+              <div className="flex rounded-lg border border-gray-200 overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setImageTab("upload")}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium transition-colors ${
+                    imageTab === "upload"
+                      ? "bg-violet-600 text-white"
+                      : "bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
+                  data-testid="tab-upload"
+                >
+                  <Upload className="w-4 h-4" /> Upload from computer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageTab("url")}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-medium transition-colors ${
+                    imageTab === "url"
+                      ? "bg-violet-600 text-white"
+                      : "bg-white text-gray-600 hover:bg-gray-50"
+                  }`}
+                  data-testid="tab-url"
+                >
+                  <Link className="w-4 h-4" /> Use a web link
+                </button>
+              </div>
+
+              {imageTab === "upload" ? (
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleFileChange}
+                    data-testid="input-file"
+                  />
+                  <div
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center cursor-pointer hover:border-violet-400 hover:bg-violet-50 transition-colors"
+                    data-testid="dropzone-image"
+                  >
+                    {isUploading ? (
+                      <p className="text-sm text-violet-600 font-medium">Uploading...</p>
+                    ) : form.imageUrl && !form.imageUrl.startsWith("http") ? (
+                      <p className="text-sm text-green-600 font-medium">Image uploaded successfully</p>
+                    ) : (
+                      <>
+                        <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600 font-medium">Click to choose a photo</p>
+                        <p className="text-xs text-gray-400 mt-1">JPG, PNG, GIF, WebP up to 10MB</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Input
+                    placeholder="https://example.com/image.jpg"
+                    value={form.imageUrl.startsWith("/uploads/") ? "" : form.imageUrl}
+                    onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))}
+                    data-testid="input-image-url"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">
+                    Paste a direct image link (not a Google Drive or Dropbox page link — use a direct .jpg/.png URL).
+                  </p>
+                </div>
               )}
-              <p className="text-xs text-gray-500">Paste any image link from the web. The preview updates instantly above.</p>
+
+              {/* Image preview */}
+              {form.imageUrl && (
+                <div className="relative">
+                  <img
+                    src={form.imageUrl}
+                    alt="Preview"
+                    className="w-full h-44 object-cover rounded-lg"
+                    onError={e => (e.currentTarget.style.display = "none")}
+                    onLoad={e => (e.currentTarget.style.display = "block")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm(f => ({ ...f, imageUrl: "" }))}
+                    className="absolute top-2 right-2 bg-black/50 text-white text-xs px-2 py-1 rounded hover:bg-black/70"
+                    data-testid="button-remove-image"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="grid gap-1.5">
@@ -303,7 +402,7 @@ export default function Admin() {
             <Button variant="outline" onClick={() => setEditingCampaign(null)} data-testid="button-cancel-edit">
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={updateMutation.isPending} data-testid="button-save-edit">
+            <Button onClick={handleSave} disabled={updateMutation.isPending || isUploading} data-testid="button-save-edit">
               {updateMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
