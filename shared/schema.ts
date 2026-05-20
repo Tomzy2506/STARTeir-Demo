@@ -10,6 +10,14 @@ export const users = pgTable("users", {
   isAdmin: boolean("is_admin").default(false).notNull(),
 });
 
+export const rewardSchema = z.object({
+  title: z.string().min(1),
+  description: z.string(),
+  stripeLink: z.string().optional(),
+  imageUrl: z.string().optional(),
+});
+export type Reward = z.infer<typeof rewardSchema>;
+
 export const campaigns = pgTable("campaigns", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
@@ -21,6 +29,7 @@ export const campaigns = pgTable("campaigns", {
   creatorId: integer("creator_id").notNull(),
   transparencyInfo: text("transparency_info"),
   milestones: jsonb("milestones").$type<{ title: string; target: number; completed: boolean }[]>(),
+  rewards: jsonb("rewards").$type<Reward[]>(),
   status: text("status").default("pending").notNull(),
 });
 

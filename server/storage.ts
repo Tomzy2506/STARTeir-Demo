@@ -94,11 +94,9 @@ export class MemStorage implements IStorage {
       imageUrl: insertCampaign.imageUrl ?? null,
       transparencyInfo: insertCampaign.transparencyInfo ?? null,
       milestones: insertCampaign.milestones ?? null,
+      rewards: insertCampaign.rewards ?? null,
     };
     this.campaigns.set(id, campaign);
-    await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you from the team!", amount: 10 });
-    await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product before anyone else.", amount: 50 });
-    await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed thank you.", amount: 100 });
     return campaign;
   }
 
