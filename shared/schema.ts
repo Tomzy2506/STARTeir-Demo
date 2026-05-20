@@ -7,6 +7,7 @@ export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  isAdmin: boolean("is_admin").default(false).notNull(),
 });
 
 export const campaigns = pgTable("campaigns", {
@@ -20,6 +21,7 @@ export const campaigns = pgTable("campaigns", {
   creatorId: integer("creator_id").notNull(),
   transparencyInfo: text("transparency_info"),
   milestones: jsonb("milestones").$type<{ title: string; target: number; completed: boolean }[]>(),
+  status: text("status").default("pending").notNull(),
 });
 
 export const tiers = pgTable("tiers", {
@@ -38,8 +40,8 @@ export const backings = pgTable("backings", {
   tierId: integer("tier_id"),
 });
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true });
-export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, isAdmin: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true, status: true });
 export const insertTierSchema = createInsertSchema(tiers).omit({ id: true });
 export const insertBackingSchema = createInsertSchema(backings).omit({ id: true });
 

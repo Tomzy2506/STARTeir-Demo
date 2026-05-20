@@ -11,15 +11,16 @@ export interface IStorage {
   // Users
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: InsertUser & { isAdmin?: boolean }): Promise<User>;
 
   // Campaigns
-  getCampaigns(filters?: { category?: string, creatorId?: number }): Promise<Campaign[]>;
+  getCampaigns(filters?: { category?: string; creatorId?: number; status?: string }): Promise<Campaign[]>;
   getCampaign(id: number): Promise<Campaign | undefined>;
   createCampaign(campaign: InsertCampaign): Promise<Campaign>;
-  updateCampaign(id: number, updates: Partial<InsertCampaign>): Promise<Campaign | undefined>;
+  updateCampaign(id: number, updates: Partial<Campaign>): Promise<Campaign | undefined>;
   deleteCampaign(id: number): Promise<void>;
   updateCampaignFunding(id: number, amountToAdd: number): Promise<void>;
+  setCampaignStatus(id: number, status: string): Promise<Campaign | undefined>;
 
   // Tiers
   getTiers(campaignId: number): Promise<Tier[]>;
@@ -46,7 +47,6 @@ export class MemStorage implements IStorage {
     this.campaigns = new Map();
     this.tiers = new Map();
     this.backings = new Map();
-
   }
 
   // Users
@@ -58,21 +58,24 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).find(u => u.username === username);
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createUser(insertUser: InsertUser & { isAdmin?: boolean }): Promise<User> {
     const id = this.userIdCounter++;
-    const user: User = { ...insertUser, id };
+    const user: User = { ...insertUser, id, isAdmin: insertUser.isAdmin ?? false };
     this.users.set(id, user);
     return user;
   }
 
   // Campaigns
-  async getCampaigns(filters?: { category?: string, creatorId?: number }): Promise<Campaign[]> {
+  async getCampaigns(filters?: { category?: string; creatorId?: number; status?: string }): Promise<Campaign[]> {
     let all = Array.from(this.campaigns.values());
     if (filters?.category) {
       all = all.filter(c => c.category === filters.category);
     }
     if (filters?.creatorId) {
       all = all.filter(c => c.creatorId === filters.creatorId);
+    }
+    if (filters?.status) {
+      all = all.filter(c => c.status === filters.status);
     }
     return all;
   }
@@ -86,27 +89,31 @@ export class MemStorage implements IStorage {
     const campaign: Campaign = { 
       ...insertCampaign, 
       id, 
-      currentAmount: 0 
+      currentAmount: 0,
+      status: "pending",
+      imageUrl: insertCampaign.imageUrl ?? null,
+      transparencyInfo: insertCampaign.transparencyInfo ?? null,
+      milestones: insertCampaign.milestones ?? null,
     };
     this.campaigns.set(id, campaign);
-    
-    if (insertCampaign.title === "Mo Chlann") {
-      await this.createTier({ campaignId: id, title: "Supporter", description: "A digital thank you and exclusive updates.", amount: 10 });
-      await this.createTier({ campaignId: id, title: "Heritage Tee", description: "Organic cotton t-shirt with traditional Irish embroidery.", amount: 45 });
-      await this.createTier({ campaignId: id, title: "Aran Fusion Knit", description: "A limited edition modern take on the classic Aran sweater.", amount: 120 });
-    } else {
-      await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you!", amount: 10 });
-      await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product early.", amount: 50 });
-      await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed poster.", amount: 100 });
-    }
-    
+    await this.createTier({ campaignId: id, title: "Supporter", description: "A big thank you from the team!", amount: 10 });
+    await this.createTier({ campaignId: id, title: "Early Bird", description: "Get the product before anyone else.", amount: 50 });
+    await this.createTier({ campaignId: id, title: "VIP", description: "Special edition + signed thank you.", amount: 100 });
     return campaign;
   }
 
-  async updateCampaign(id: number, updates: Partial<InsertCampaign>): Promise<Campaign | undefined> {
+  async updateCampaign(id: number, updates: Partial<Campaign>): Promise<Campaign | undefined> {
     const campaign = this.campaigns.get(id);
     if (!campaign) return undefined;
     const updated = { ...campaign, ...updates };
+    this.campaigns.set(id, updated);
+    return updated;
+  }
+
+  async setCampaignStatus(id: number, status: string): Promise<Campaign | undefined> {
+    const campaign = this.campaigns.get(id);
+    if (!campaign) return undefined;
+    const updated = { ...campaign, status };
     this.campaigns.set(id, updated);
     return updated;
   }
@@ -140,12 +147,9 @@ export class MemStorage implements IStorage {
   // Backings
   async createBacking(insertBacking: InsertBacking): Promise<Backing> {
     const id = this.backingIdCounter++;
-    const backing: Backing = { ...insertBacking, id };
+    const backing: Backing = { ...insertBacking, id, tierId: insertBacking.tierId ?? null };
     this.backings.set(id, backing);
-    
-    // Update campaign funding
     await this.updateCampaignFunding(insertBacking.campaignId, insertBacking.amount);
-    
     return backing;
   }
 

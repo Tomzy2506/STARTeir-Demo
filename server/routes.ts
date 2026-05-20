@@ -35,22 +35,25 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
-  // Setup Session
   app.use(
     session({
       store: new SessionStore({ checkPeriod: 86400000 }),
-      secret: "demo-secret-key",
+      secret: process.env.SESSION_SECRET || "starteir-secret-key",
       resave: false,
       saveUninitialized: false,
-      cookie: { secure: false } // Set to true if using https
+      cookie: { secure: false }
     })
   );
 
-  // Helper to check auth
   const requireAuth = (req: any, res: any, next: any) => {
-    if (!req.session.userId) {
-      return res.status(401).json({ message: "Unauthorized" });
-    }
+    if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
+    next();
+  };
+
+  const requireAdmin = async (req: any, res: any, next: any) => {
+    if (!req.session.userId) return res.status(401).json({ message: "Unauthorized" });
+    const user = await storage.getUser(req.session.userId);
+    if (!user?.isAdmin) return res.status(403).json({ message: "Forbidden" });
     next();
   };
 
@@ -59,16 +62,12 @@ export async function registerRoutes(
     try {
       const input = api.auth.signup.input.parse(req.body);
       const existing = await storage.getUserByUsername(input.username);
-      if (existing) {
-        return res.status(400).json({ message: "Username already exists" });
-      }
+      if (existing) return res.status(400).json({ message: "Username already exists" });
       const user = await storage.createUser(input);
       req.session.userId = user.id;
       res.status(201).json(user);
     } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ message: err.errors[0].message });
-      }
+      if (err instanceof z.ZodError) res.status(400).json({ message: err.errors[0].message });
     }
   });
 
@@ -76,9 +75,8 @@ export async function registerRoutes(
     try {
       const input = api.auth.login.input.parse(req.body);
       const user = await storage.getUserByUsername(input.username);
-      if (!user || user.password !== input.password) {
+      if (!user || user.password !== input.password)
         return res.status(401).json({ message: "Invalid credentials" });
-      }
       req.session.userId = user.id;
       res.json(user);
     } catch (err) {
@@ -87,63 +85,74 @@ export async function registerRoutes(
   });
 
   app.post(api.auth.logout.path, (req, res) => {
-    req.session.destroy(() => {
-      res.json({ message: "Logged out" });
-    });
+    req.session.destroy(() => res.json({ message: "Logged out" }));
   });
 
   app.get(api.auth.me.path, async (req, res) => {
-    if (!req.session.userId) {
-      return res.json(null);
-    }
+    if (!req.session.userId) return res.json(null);
     const user = await storage.getUser(req.session.userId);
     res.json(user || null);
   });
 
-  // Campaign Routes
+  // Public Campaign Routes — only approved campaigns visible publicly
   app.get(api.campaigns.list.path, async (req, res) => {
     const category = req.query.category as string | undefined;
     const creatorId = req.query.creatorId ? Number(req.query.creatorId) : undefined;
-    const campaigns = await storage.getCampaigns({ category, creatorId });
+    // If a creatorId is requested (own dashboard), return all statuses for that user
+    // Otherwise only return approved campaigns
+    if (creatorId) {
+      const campaigns = await storage.getCampaigns({ category, creatorId });
+      return res.json(campaigns);
+    }
+    const campaigns = await storage.getCampaigns({ category, status: "approved" });
     res.json(campaigns);
   });
 
   app.get(api.campaigns.get.path, async (req, res) => {
     const campaign = await storage.getCampaign(Number(req.params.id));
-    if (!campaign) {
-      return res.status(404).json({ message: "Campaign not found" });
-    }
+    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
     res.json(campaign);
   });
 
   app.post(api.campaigns.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.campaigns.create.input.parse(req.body);
-      const campaign = await storage.createCampaign({
-        ...input,
-        creatorId: req.session.userId
-      });
+      const campaign = await storage.createCampaign({ ...input, creatorId: req.session.userId });
       res.status(201).json(campaign);
     } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ message: err.errors[0].message });
-      }
+      if (err instanceof z.ZodError) res.status(400).json({ message: err.errors[0].message });
     }
   });
 
-  // Serve uploaded images as static files
+  // Serve uploaded images
   const express = await import("express");
   app.use("/uploads", express.default.static(uploadsDir));
 
-  // Image Upload Route
   app.post("/api/upload", requireAuth, upload.single("image"), (req: any, res: any) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
-    const url = `/uploads/${req.file.filename}`;
-    res.json({ url });
+    res.json({ url: `/uploads/${req.file.filename}` });
   });
 
-  // Admin Campaign Routes
-  app.patch('/api/admin/campaigns/:id', requireAuth, async (req, res) => {
+  // Admin — get all campaigns (with optional status filter)
+  app.get("/api/admin/campaigns", requireAdmin, async (req, res) => {
+    const status = req.query.status as string | undefined;
+    const campaigns = await storage.getCampaigns({ status });
+    res.json(campaigns);
+  });
+
+  // Admin — approve or reject a campaign
+  app.patch("/api/admin/campaigns/:id/status", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const { status } = req.body;
+    if (!["approved", "rejected", "pending"].includes(status))
+      return res.status(400).json({ message: "Invalid status" });
+    const campaign = await storage.setCampaignStatus(id, status);
+    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
+    res.json(campaign);
+  });
+
+  // Admin — edit a campaign
+  app.patch("/api/admin/campaigns/:id", requireAdmin, async (req, res) => {
     try {
       const id = Number(req.params.id);
       const campaign = await storage.getCampaign(id);
@@ -155,7 +164,8 @@ export async function registerRoutes(
     }
   });
 
-  app.delete('/api/admin/campaigns/:id', requireAuth, async (req, res) => {
+  // Admin — delete a campaign
+  app.delete("/api/admin/campaigns/:id", requireAdmin, async (req, res) => {
     const id = Number(req.params.id);
     const campaign = await storage.getCampaign(id);
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
@@ -163,25 +173,24 @@ export async function registerRoutes(
     res.json({ message: "Deleted" });
   });
 
-  // Tiers Routes
+  // Tiers
   app.get(api.tiers.list.path, async (req, res) => {
     const tiers = await storage.getTiers(Number(req.params.id));
     res.json(tiers);
   });
 
-  // Backing Routes
+  // Backings
   app.post(api.backings.create.path, requireAuth, async (req, res) => {
     try {
       const input = api.backings.create.input.parse(req.body);
-      const backing = await storage.createBacking({
-        ...input,
-        userId: req.session.userId
-      });
+      // Only allow backing approved campaigns
+      const campaign = await storage.getCampaign(input.campaignId);
+      if (!campaign || campaign.status !== "approved")
+        return res.status(400).json({ message: "Campaign is not available for backing" });
+      const backing = await storage.createBacking({ ...input, userId: req.session.userId });
       res.status(201).json(backing);
     } catch (err) {
-      if (err instanceof z.ZodError) {
-        res.status(400).json({ message: err.errors[0].message });
-      }
+      if (err instanceof z.ZodError) res.status(400).json({ message: err.errors[0].message });
     }
   });
 
@@ -190,68 +199,18 @@ export async function registerRoutes(
     res.json(backings);
   });
 
-  // Seed Data
   await seedDatabase();
-
   return httpServer;
 }
 
 async function seedDatabase() {
-  const existing = await storage.getCampaigns();
-  if (existing.length === 0) {
-    // Mo Chlann owner account
-    const moclannUser = await storage.createUser({
-      username: "moclann",
-      password: "MoClann2025"
-    });
-
-    // Demo user for other campaigns
-    const demoUser = await storage.createUser({ 
-      username: "demo", 
-      password: "password" 
-    });
-
-    // Mo Chlann campaign — owned by moclannUser
-    await storage.createCampaign({
-      title: "Mo Chlann",
-      category: "Clothing",
-      description: "Mochlann is a heritage-meets-modern clothing brand dedicated to preserving and revitalizing Irish textile traditions. Our garments blend centuries-old craft with contemporary silhouettes.",
-      goalAmount: 15000,
-      imageUrl: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&q=80&w=1000",
-      creatorId: moclannUser.id,
-      transparencyInfo: "We source our wool from local Irish farms and use natural dyes. Our production takes place in a small workshop in Co. Donegal, ensuring fair wages and ethical craft.",
-      milestones: [
-        { title: "Sourcing Raw Materials", target: 5000, completed: true },
-        { title: "Prototype Development", target: 8000, completed: true },
-        { title: "Main Production Run", target: 15000, completed: false }
-      ]
-    });
-
-    await storage.createCampaign({
-      title: "Eco-Friendly Coffee Cup",
-      category: "Design",
-      description: "A reusable cup made from recycled coffee grounds.",
-      goalAmount: 5000,
-      imageUrl: "https://images.unsplash.com/photo-1517260739337-6799d239ce83?auto=format&fit=crop&q=80&w=1000",
-      creatorId: demoUser.id
-    });
-
-    await storage.createCampaign({
-      title: "Indie Board Game: The Quest",
-      category: "Games",
-      description: "An adventure board game for 2-4 players set in a fantasy world.",
-      goalAmount: 12000,
-      imageUrl: "https://images.unsplash.com/photo-1632501641765-e568d28b0015?auto=format&fit=crop&q=80&w=1000",
-      creatorId: demoUser.id
-    });
-
-    await storage.createCampaign({
-      title: "Smart Home Garden",
-      category: "Technology",
-      description: "Automated indoor garden system for growing herbs and vegetables.",
-      goalAmount: 25000,
-      imageUrl: "https://images.unsplash.com/photo-1584473457406-6240486418e9?auto=format&fit=crop&q=80&w=1000",
-      creatorId: demoUser.id
+  // Only seed if no users exist yet
+  const existingAdmin = await storage.getUserByUsername("admin");
+  if (!existingAdmin) {
+    await storage.createUser({
+      username: "admin",
+      password: "STARTeir2025!",
+      isAdmin: true,
     });
   }
 }

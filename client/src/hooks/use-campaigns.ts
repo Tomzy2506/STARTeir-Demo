@@ -46,7 +46,6 @@ export function useCreateCampaign() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-
       if (!res.ok) {
         if (res.status === 401) throw new Error("You must be logged in");
         throw new Error("Failed to create campaign");
@@ -55,7 +54,10 @@ export function useCreateCampaign() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.campaigns.list.path] });
-      toast({ title: "Campaign Created!", description: "Your project is now live." });
+      toast({
+        title: "Campaign submitted!",
+        description: "Your project is now pending review. We'll notify you once it's approved.",
+      });
       setLocation("/dashboard");
     },
     onError: (error) => {
@@ -88,7 +90,6 @@ export function useBackProject() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-
       if (!res.ok) {
         if (res.status === 401) throw new Error("Please login to back this project");
         throw new Error("Failed to back project");
@@ -96,9 +97,7 @@ export function useBackProject() {
       return api.backings.create.responses[201].parse(await res.json());
     },
     onSuccess: (_, variables) => {
-      // Invalidate campaign details to refresh progress bar
       queryClient.invalidateQueries({ queryKey: [api.campaigns.get.path, variables.campaignId] });
-      // Invalidate user backings
       queryClient.invalidateQueries({ queryKey: [api.backings.list.path] });
       toast({ title: "Success!", description: "Thank you for backing this project!" });
     },
