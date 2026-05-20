@@ -87,7 +87,10 @@ export async function registerRoutes(
   // Google OAuth strategy (only if credentials are configured)
   const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-  const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL || "http://localhost:5000/api/auth/google/callback";
+  // Auto-detect callback URL: prefer explicit env var, then use Replit domain, then localhost
+  const replitDomain = process.env.REPLIT_DOMAINS?.split(",")[0];
+  const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL
+    || (replitDomain ? `https://${replitDomain}/api/auth/google/callback` : "http://localhost:5000/api/auth/google/callback");
   const googleEnabled = !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
 
   if (googleEnabled) {
