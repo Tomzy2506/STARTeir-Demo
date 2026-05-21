@@ -12,6 +12,7 @@ import Dashboard from "@/pages/Dashboard";
 import Login from "@/pages/Login";
 import Signup from "@/pages/Signup";
 import Admin from "@/pages/Admin";
+import Onboarding from "@/pages/Onboarding";
 
 function Router() {
   return (
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
+      <Route path="/onboarding" component={Onboarding} />
       <Route path="/admin" component={Admin} />
       <Route component={NotFound} />
     </Switch>

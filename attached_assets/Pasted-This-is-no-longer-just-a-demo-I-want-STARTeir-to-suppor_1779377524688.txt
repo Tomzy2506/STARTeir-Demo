@@ -1,0 +1,66 @@
+This is no longer just a demo. I want STARTeir to support a real first project/creator signing up.
+
+Please update the platform with the following missing functionality:
+
+1. User authentication
+- Users must be able to sign up using email + password, not just username.
+- Keep Google sign-up if it already exists.
+- Login should use email + password.
+- Store email clearly on the user account.
+- After signup, send/trigger a welcome email notification or at least show a clear confirmation message.
+- After login, redirect users to their dashboard.
+
+2. Creator onboarding
+- Add a creator onboarding flow after signup:
+  - Full name / brand name
+  - Email
+  - Project/brand name
+  - Short description
+  - Country/location
+  - Instagram/TikTok/website link
+  - Whether they are ready to launch now or still preparing
+
+3. Campaign creation improvements
+- Campaigns should include:
+  - Campaign title
+  - Category
+  - Funding goal
+  - Short summary
+  - Full story
+  - Campaign image
+  - Reward tiers
+  - Estimated delivery date
+  - Refund/delay policy
+  - Payment link fields for each reward tier, for now using Stripe Payment Links
+
+4. Admin review
+- New campaigns should not go live immediately.
+- Add campaign status: Draft, Pending Review, Live, Completed.
+- Add a simple admin view where I can approve or reject submitted campaigns.
+
+5. User dashboard
+- Logged-in users should see:
+  - Campaigns they created
+  - Campaign status
+  - Edit campaign button
+  - Preview campaign button
+  - Basic account details
+
+6. Public campaign page
+- Make campaign pages public and shareable.
+- Each campaign should have a clean URL.
+- Show creator name, story, funding goal, reward tiers, timeline, and transparency section.
+- Add a clear note: “Payments are processed securely through Stripe. STARTeir is currently running pilot campaigns.”
+
+7. Email notifications
+- When a user signs up, show confirmation and trigger a welcome email if possible.
+- When a campaign is submitted, notify the admin.
+- When a campaign is approved, notify the creator.
+
+8. Safety and trust
+- Add visible pilot wording.
+- Add estimated delivery and refund/delay policy fields.
+- Add basic terms checkbox before campaign submission:
+  “I confirm the information provided is accurate and I am responsible for delivering rewards to supporters.”
+
+Keep the build simple and functional. Prioritise getting one real creator onboarded and one campaign live safely.

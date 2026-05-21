@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, type InsertUser } from "@shared/routes";
-import { z } from "zod";
+import { api } from "@shared/routes";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 
@@ -13,70 +12,65 @@ export function useAuth() {
     queryKey: [api.auth.me.path],
     queryFn: async () => {
       const res = await fetch(api.auth.me.path);
-      if (res.status === 401) return null;
-      if (!res.ok) throw new Error("Failed to fetch user");
-      return api.auth.me.responses[200].parse(await res.json());
+      if (!res.ok) return null;
+      return res.json();
     },
   });
 
   const loginMutation = useMutation({
-    mutationFn: async (credentials: z.infer<typeof api.auth.login.input>) => {
+    mutationFn: async (credentials: { email?: string; username?: string; password: string }) => {
       const res = await fetch(api.auth.login.path, {
-        method: api.auth.login.method,
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(credentials),
       });
-
       if (!res.ok) {
-        if (res.status === 401) throw new Error("Invalid username or password");
-        throw new Error("Login failed");
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Login failed");
       }
-      return api.auth.login.responses[200].parse(await res.json());
+      return res.json();
     },
     onSuccess: (data) => {
       queryClient.setQueryData([api.auth.me.path], data);
       toast({ title: "Welcome back!", description: `Signed in as ${data.username}` });
       setLocation("/dashboard");
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
     },
   });
 
   const signupMutation = useMutation({
-    mutationFn: async (data: InsertUser) => {
+    mutationFn: async (data: { email: string; password: string; username?: string }) => {
       const res = await fetch(api.auth.signup.path, {
-        method: api.auth.signup.method,
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-
       if (!res.ok) {
-        if (res.status === 400) {
-          const error = await res.json();
-          throw new Error(error.message || "Validation failed");
-        }
-        throw new Error("Signup failed");
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Signup failed");
       }
-      return api.auth.signup.responses[201].parse(await res.json());
+      return res.json();
     },
     onSuccess: (data) => {
       queryClient.setQueryData([api.auth.me.path], data);
-      toast({ title: "Account created!", description: "Welcome to STARTeir" });
-      setLocation("/dashboard");
+      toast({ title: "Account created!", description: "Welcome to STARTeir — let's get you set up." });
+      setLocation("/onboarding");
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({ title: "Signup failed", description: error.message, variant: "destructive" });
     },
   });
 
   const logoutMutation = useMutation({
     mutationFn: async () => {
-      await fetch(api.auth.logout.path, { method: api.auth.logout.method });
+      await fetch(api.auth.logout.path, { method: "POST" });
     },
     onSuccess: () => {
       queryClient.setQueryData([api.auth.me.path], null);
-      toast({ title: "Logged out", description: "Come back soon!" });
+      queryClient.clear();
+      toast({ title: "Logged out", description: "See you next time!" });
       setLocation("/");
     },
   });

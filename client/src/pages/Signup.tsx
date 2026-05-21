@@ -16,26 +16,22 @@ const passwordRules = [
   { label: "One uppercase letter", test: (p: string) => /[A-Z]/.test(p) },
   { label: "One lowercase letter", test: (p: string) => /[a-z]/.test(p) },
   { label: "One number", test: (p: string) => /[0-9]/.test(p) },
-  { label: "One special character", test: (p: string) => /[^A-Za-z0-9]/.test(p) },
+  { label: "One special character (!@#$...)", test: (p: string) => /[^A-Za-z0-9]/.test(p) },
 ];
 
-const passwordSchema = z.string()
-  .min(8, "At least 8 characters")
-  .regex(/[A-Z]/, "Needs an uppercase letter")
-  .regex(/[a-z]/, "Needs a lowercase letter")
-  .regex(/[0-9]/, "Needs a number")
-  .regex(/[^A-Za-z0-9]/, "Needs a special character");
-
 const signupSchema = z.object({
-  username: z.string().min(3, "At least 3 characters"),
-  email: z.string().email("Enter a valid email address").optional().or(z.literal("")),
-  password: passwordSchema,
+  email: z.string().email("Enter a valid email address"),
+  password: z.string()
+    .min(8, "At least 8 characters")
+    .regex(/[A-Z]/, "Needs an uppercase letter")
+    .regex(/[a-z]/, "Needs a lowercase letter")
+    .regex(/[0-9]/, "Needs a number")
+    .regex(/[^A-Za-z0-9]/, "Needs a special character"),
   confirmPassword: z.string(),
-}).refine(data => data.password === data.confirmPassword, {
+}).refine(d => d.password === d.confirmPassword, {
   message: "Passwords don't match",
   path: ["confirmPassword"],
 });
-
 type SignupData = z.infer<typeof signupSchema>;
 
 export default function Signup() {
@@ -43,25 +39,18 @@ export default function Signup() {
   const [passwordValue, setPasswordValue] = useState("");
   const [showStrength, setShowStrength] = useState(false);
 
-  const { data: googleStatus } = useQuery<{ enabled: boolean }>({
-    queryKey: ["/api/auth/google/status"],
-  });
+  const { data: googleStatus } = useQuery<{ enabled: boolean }>({ queryKey: ["/api/auth/google/status"] });
 
   const { register, handleSubmit, formState: { errors } } = useForm<SignupData>({
     resolver: zodResolver(signupSchema),
   });
 
   const onSubmit = (data: SignupData) => {
-    const { confirmPassword, ...apiData } = data;
-    signup({ ...apiData, email: apiData.email || undefined } as any);
+    signup({ email: data.email, password: data.password });
   };
 
   const strengthPassed = passwordRules.filter(r => r.test(passwordValue)).length;
-  const strengthColor =
-    strengthPassed <= 2 ? "bg-red-400" :
-    strengthPassed <= 3 ? "bg-yellow-400" :
-    strengthPassed <= 4 ? "bg-blue-400" :
-    "bg-green-500";
+  const strengthColor = strengthPassed <= 2 ? "bg-red-400" : strengthPassed <= 3 ? "bg-yellow-400" : strengthPassed <= 4 ? "bg-blue-400" : "bg-green-500";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
@@ -77,10 +66,9 @@ export default function Signup() {
         </CardHeader>
 
         <CardContent className="space-y-5">
-          {/* Google SSO */}
           {googleStatus?.enabled && (
             <>
-              <a href="/api/auth/google" className="w-full">
+              <a href="/api/auth/google" className="w-full block">
                 <Button type="button" variant="outline" className="w-full h-11 gap-3" data-testid="button-google-signup">
                   <svg viewBox="0 0 24 24" className="w-5 h-5" aria-hidden="true">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
@@ -102,16 +90,9 @@ export default function Signup() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" placeholder="Choose a username" className="h-11"
-                {...register("username")} data-testid="input-username" />
-              {errors.username && <p className="text-sm text-destructive">{errors.username.message}</p>}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email <span className="text-muted-foreground text-xs">(optional)</span></Label>
+              <Label htmlFor="email">Email address</Label>
               <Input id="email" type="email" placeholder="you@example.com" className="h-11"
-                {...register("email")} data-testid="input-email" />
+                autoComplete="email" {...register("email")} data-testid="input-email" />
               {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
 
@@ -119,28 +100,22 @@ export default function Signup() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" placeholder="Create a strong password" className="h-11"
                 autoComplete="new-password"
-                {...register("password", {
-                  onChange: e => { setPasswordValue(e.target.value); setShowStrength(true); }
-                })}
+                {...register("password", { onChange: e => { setPasswordValue(e.target.value); setShowStrength(true); } })}
                 data-testid="input-password" />
               {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
-
-              {/* Password strength meter */}
               {showStrength && passwordValue && (
                 <div className="space-y-2 pt-1">
                   <div className="flex gap-1 h-1.5">
                     {[1,2,3,4,5].map(i => (
-                      <div key={i} className={`flex-1 rounded-full transition-colors duration-300 ${i <= strengthPassed ? strengthColor : "bg-gray-200"}`} />
+                      <div key={i} className={`flex-1 rounded-full transition-colors ${i <= strengthPassed ? strengthColor : "bg-gray-200"}`} />
                     ))}
                   </div>
-                  <div className="grid grid-cols-1 gap-1">
+                  <div className="space-y-1">
                     {passwordRules.map(rule => {
-                      const passed = rule.test(passwordValue);
+                      const ok = rule.test(passwordValue);
                       return (
-                        <div key={rule.label} className={`flex items-center gap-2 text-xs transition-colors ${passed ? "text-green-600" : "text-gray-400"}`}>
-                          {passed
-                            ? <Check className="w-3 h-3 flex-shrink-0" />
-                            : <X className="w-3 h-3 flex-shrink-0" />}
+                        <div key={rule.label} className={`flex items-center gap-2 text-xs ${ok ? "text-green-600" : "text-gray-400"}`}>
+                          {ok ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
                           {rule.label}
                         </div>
                       );
@@ -153,8 +128,7 @@ export default function Signup() {
             <div className="space-y-2">
               <Label htmlFor="confirmPassword">Confirm Password</Label>
               <Input id="confirmPassword" type="password" placeholder="Confirm your password" className="h-11"
-                autoComplete="new-password"
-                {...register("confirmPassword")} data-testid="input-confirm-password" />
+                autoComplete="new-password" {...register("confirmPassword")} data-testid="input-confirm-password" />
               {errors.confirmPassword && <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>}
             </div>
 

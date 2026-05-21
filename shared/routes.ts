@@ -1,6 +1,14 @@
-
 import { z } from 'zod';
-import { insertUserSchema, insertCampaignSchema, insertTierSchema, insertBackingSchema, campaigns, tiers, backings, users } from './schema';
+import { insertCampaignSchema, insertTierSchema, insertBackingSchema, campaigns, tiers, backings, users } from './schema';
+
+export type { InsertCampaign, InsertTier, InsertBacking } from './schema';
+
+export type InsertUser = {
+  email: string;
+  password: string;
+  username?: string;
+  googleId?: string;
+};
 
 export const errorSchemas = {
   validation: z.object({ message: z.string(), field: z.string().optional() }),
@@ -14,7 +22,11 @@ export const api = {
     login: {
       method: 'POST' as const,
       path: '/api/login',
-      input: z.object({ username: z.string(), password: z.string() }),
+      input: z.object({
+        email: z.string().optional(),
+        username: z.string().optional(),
+        password: z.string(),
+      }),
       responses: {
         200: z.custom<typeof users.$inferSelect>(),
         401: errorSchemas.unauthorized,
@@ -23,7 +35,7 @@ export const api = {
     signup: {
       method: 'POST' as const,
       path: '/api/signup',
-      input: insertUserSchema,
+      input: z.object({ email: z.string().email(), password: z.string(), username: z.string().optional() }),
       responses: {
         201: z.custom<typeof users.$inferSelect>(),
         400: errorSchemas.validation,

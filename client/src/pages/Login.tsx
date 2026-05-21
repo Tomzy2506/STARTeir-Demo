@@ -12,10 +12,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "wouter";
 
 const loginSchema = z.object({
-  username: z.string().min(1, "Enter your username"),
+  email: z.string().min(1, "Enter your email"),
   password: z.string().min(1, "Enter your password"),
 });
-
 type LoginData = z.infer<typeof loginSchema>;
 
 export default function Login() {
@@ -31,7 +30,14 @@ export default function Login() {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = (data: LoginData) => login(data);
+  const onSubmit = (data: LoginData) => {
+    // Try email first; if it looks like a username (no @), send as username for admin fallback
+    if (data.email.includes("@")) {
+      login({ email: data.email, password: data.password });
+    } else {
+      login({ username: data.email, password: data.password });
+    }
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
@@ -43,17 +49,16 @@ export default function Login() {
             </div>
           </Link>
           <CardTitle className="text-2xl font-display font-bold">Welcome back</CardTitle>
-          <CardDescription>Enter your credentials to access your account</CardDescription>
+          <CardDescription>Sign in to your STARTeir account</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-5">
           {errorParam === "google" && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
-              Google sign-in failed. Please try again or use your username and password.
+              Google sign-in failed. Please try again or use your email and password.
             </div>
           )}
 
-          {/* Google SSO */}
           {googleStatus?.enabled && (
             <>
               <a href="/api/auth/google" className="w-full block">
@@ -70,7 +75,7 @@ export default function Login() {
               <div className="relative">
                 <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
                 <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white px-2 text-muted-foreground">or sign in with username</span>
+                  <span className="bg-white px-2 text-muted-foreground">or sign in with email</span>
                 </div>
               </div>
             </>
@@ -78,19 +83,17 @@ export default function Login() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" placeholder="Enter your username" className="h-11"
-                autoComplete="username" {...register("username")} data-testid="input-username" />
-              {errors.username && <p className="text-sm text-destructive">{errors.username.message}</p>}
+              <Label htmlFor="email">Email address</Label>
+              <Input id="email" type="text" placeholder="you@example.com" className="h-11"
+                autoComplete="email" {...register("email")} data-testid="input-email" />
+              {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
-
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" placeholder="••••••••" className="h-11"
                 autoComplete="current-password" {...register("password")} data-testid="input-password" />
               {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
             </div>
-
             <Button type="submit" className="w-full h-11 text-base shadow-lg shadow-primary/20 mt-2"
               disabled={isLoggingIn} data-testid="button-login">
               {isLoggingIn && <Loader2 className="w-4 h-4 animate-spin mr-2" />}

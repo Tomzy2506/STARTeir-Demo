@@ -1,11 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type {
-  User, InsertUser,
-  Campaign, InsertCampaign,
-  Tier, InsertTier,
-  Backing, InsertBacking,
-} from "@shared/schema";
+import type { User, Campaign, Tier, Backing, InsertUser, InsertCampaign, InsertTier, InsertBacking } from "@shared/schema";
 import type { IStorage } from "./storage";
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
@@ -13,13 +8,10 @@ if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function readJson<T>(file: string, fallback: T): T {
   const fp = path.join(DATA_DIR, file);
-  try {
-    if (fs.existsSync(fp)) return JSON.parse(fs.readFileSync(fp, "utf-8")) as T;
-  } catch {}
+  try { if (fs.existsSync(fp)) return JSON.parse(fs.readFileSync(fp, "utf-8")) as T; } catch {}
   return fallback;
 }
-
-function writeJson(file: string, data: unknown): void {
+function writeJson(file: string, data: unknown) {
   fs.writeFileSync(path.join(DATA_DIR, file), JSON.stringify(data, null, 2));
 }
 
@@ -28,27 +20,24 @@ export class FileStorage implements IStorage {
   private campaigns: Map<number, Campaign>;
   private tiers: Map<number, Tier>;
   private backings: Map<number, Backing>;
-
   private userIdCounter: number;
   private campaignIdCounter: number;
   private tierIdCounter: number;
   private backingIdCounter: number;
 
   constructor() {
-    const savedUsers: User[] = readJson("users.json", []);
-    const savedCampaigns: Campaign[] = readJson("campaigns.json", []);
-    const savedTiers: Tier[] = readJson("tiers.json", []);
-    const savedBackings: Backing[] = readJson("backings.json", []);
-
-    this.users = new Map(savedUsers.map(u => [u.id, u]));
-    this.campaigns = new Map(savedCampaigns.map(c => [c.id, c]));
-    this.tiers = new Map(savedTiers.map(t => [t.id, t]));
-    this.backings = new Map(savedBackings.map(b => [b.id, b]));
-
-    this.userIdCounter = savedUsers.length ? Math.max(...savedUsers.map(u => u.id)) + 1 : 1;
-    this.campaignIdCounter = savedCampaigns.length ? Math.max(...savedCampaigns.map(c => c.id)) + 1 : 1;
-    this.tierIdCounter = savedTiers.length ? Math.max(...savedTiers.map(t => t.id)) + 1 : 1;
-    this.backingIdCounter = savedBackings.length ? Math.max(...savedBackings.map(b => b.id)) + 1 : 1;
+    const u: User[] = readJson("users.json", []);
+    const c: Campaign[] = readJson("campaigns.json", []);
+    const t: Tier[] = readJson("tiers.json", []);
+    const b: Backing[] = readJson("backings.json", []);
+    this.users = new Map(u.map(x => [x.id, x]));
+    this.campaigns = new Map(c.map(x => [x.id, x]));
+    this.tiers = new Map(t.map(x => [x.id, x]));
+    this.backings = new Map(b.map(x => [x.id, x]));
+    this.userIdCounter = u.length ? Math.max(...u.map(x => x.id)) + 1 : 1;
+    this.campaignIdCounter = c.length ? Math.max(...c.map(x => x.id)) + 1 : 1;
+    this.tierIdCounter = t.length ? Math.max(...t.map(x => x.id)) + 1 : 1;
+    this.backingIdCounter = b.length ? Math.max(...b.map(x => x.id)) + 1 : 1;
   }
 
   private saveUsers() { writeJson("users.json", Array.from(this.users.values())); }
@@ -56,30 +45,29 @@ export class FileStorage implements IStorage {
   private saveTiers() { writeJson("tiers.json", Array.from(this.tiers.values())); }
   private saveBackings() { writeJson("backings.json", Array.from(this.backings.values())); }
 
-  // Users
-  async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
-  }
+  async getUser(id: number) { return this.users.get(id); }
+  async getUserByUsername(username: string) { return Array.from(this.users.values()).find(u => u.username === username); }
+  async getUserByEmail(email: string) { return Array.from(this.users.values()).find(u => (u as any).email === email); }
+  async getUserByGoogleId(googleId: string) { return Array.from(this.users.values()).find(u => (u as any).googleId === googleId); }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(u => u.username === username);
-  }
-
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(u => (u as any).email === email);
-  }
-
-  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(u => (u as any).googleId === googleId);
-  }
-
-  async createUser(insertUser: InsertUser & { isAdmin?: boolean; email?: string; googleId?: string }): Promise<User> {
+  async createUser(data: any): Promise<User> {
     const id = this.userIdCounter++;
     const user: User = {
-      ...insertUser,
       id,
-      isAdmin: insertUser.isAdmin ?? false,
-    } as User;
+      username: data.username,
+      email: data.email ?? null,
+      password: data.password ?? "",
+      isAdmin: data.isAdmin ?? false,
+      fullName: data.fullName ?? null,
+      brandName: data.brandName ?? null,
+      country: data.country ?? null,
+      instagram: data.instagram ?? null,
+      tiktok: data.tiktok ?? null,
+      website: data.website ?? null,
+      launchReady: data.launchReady ?? null,
+      onboardingComplete: data.onboardingComplete ?? false,
+      googleId: data.googleId ?? null,
+    };
     this.users.set(id, user);
     this.saveUsers();
     return user;
@@ -94,7 +82,6 @@ export class FileStorage implements IStorage {
     return updated;
   }
 
-  // Campaigns
   async getCampaigns(filters?: { category?: string; creatorId?: number; status?: string }): Promise<Campaign[]> {
     let all = Array.from(this.campaigns.values());
     if (filters?.category) all = all.filter(c => c.category === filters.category);
@@ -103,21 +90,26 @@ export class FileStorage implements IStorage {
     return all;
   }
 
-  async getCampaign(id: number): Promise<Campaign | undefined> {
-    return this.campaigns.get(id);
-  }
+  async getCampaign(id: number) { return this.campaigns.get(id); }
 
-  async createCampaign(insertCampaign: InsertCampaign): Promise<Campaign> {
+  async createCampaign(data: any): Promise<Campaign> {
     const id = this.campaignIdCounter++;
     const campaign: Campaign = {
-      ...insertCampaign,
       id,
+      title: data.title,
+      category: data.category,
+      description: data.description,
+      fullStory: data.fullStory ?? null,
+      goalAmount: data.goalAmount,
       currentAmount: 0,
-      status: "pending",
-      imageUrl: insertCampaign.imageUrl ?? null,
-      transparencyInfo: insertCampaign.transparencyInfo ?? null,
-      milestones: insertCampaign.milestones ?? null,
-      rewards: insertCampaign.rewards ?? null,
+      imageUrl: data.imageUrl ?? null,
+      creatorId: data.creatorId,
+      transparencyInfo: data.transparencyInfo ?? null,
+      milestones: data.milestones ?? null,
+      rewards: data.rewards ?? null,
+      deliveryDate: data.deliveryDate ?? null,
+      refundPolicy: data.refundPolicy ?? null,
+      status: data.status ?? "draft",
     };
     this.campaigns.set(id, campaign);
     this.saveCampaigns();
@@ -135,54 +127,42 @@ export class FileStorage implements IStorage {
 
   async deleteCampaign(id: number): Promise<void> {
     this.campaigns.delete(id);
-    const tierIds = Array.from(this.tiers.values()).filter(t => t.campaignId === id).map(t => t.id);
-    tierIds.forEach(tid => this.tiers.delete(tid));
+    Array.from(this.tiers.values()).filter(t => t.campaignId === id).forEach(t => this.tiers.delete(t.id));
     this.saveCampaigns();
     this.saveTiers();
   }
 
-  async updateCampaignFunding(id: number, amountToAdd: number): Promise<void> {
-    const campaign = this.campaigns.get(id);
-    if (campaign) {
-      campaign.currentAmount += amountToAdd;
-      this.campaigns.set(id, campaign);
-      this.saveCampaigns();
-    }
+  async updateCampaignFunding(id: number, amount: number): Promise<void> {
+    const c = this.campaigns.get(id);
+    if (c) { c.currentAmount += amount; this.campaigns.set(id, c); this.saveCampaigns(); }
   }
 
   async setCampaignStatus(id: number, status: string): Promise<Campaign | undefined> {
-    const campaign = this.campaigns.get(id);
-    if (!campaign) return undefined;
-    const updated = { ...campaign, status };
+    const c = this.campaigns.get(id);
+    if (!c) return undefined;
+    const updated = { ...c, status };
     this.campaigns.set(id, updated);
     this.saveCampaigns();
     return updated;
   }
 
-  // Tiers
-  async getTiers(campaignId: number): Promise<Tier[]> {
-    return Array.from(this.tiers.values()).filter(t => t.campaignId === campaignId);
-  }
-
-  async createTier(insertTier: InsertTier): Promise<Tier> {
+  async getTiers(campaignId: number) { return Array.from(this.tiers.values()).filter(t => t.campaignId === campaignId); }
+  async createTier(data: InsertTier): Promise<Tier> {
     const id = this.tierIdCounter++;
-    const tier: Tier = { ...insertTier, id };
+    const tier: Tier = { ...data, id };
     this.tiers.set(id, tier);
     this.saveTiers();
     return tier;
   }
 
-  // Backings
-  async createBacking(insertBacking: InsertBacking): Promise<Backing> {
+  async createBacking(data: InsertBacking): Promise<Backing> {
     const id = this.backingIdCounter++;
-    const backing: Backing = { ...insertBacking, id, tierId: insertBacking.tierId ?? null };
+    const backing: Backing = { ...data, id, tierId: data.tierId ?? null };
     this.backings.set(id, backing);
     this.saveBackings();
-    await this.updateCampaignFunding(insertBacking.campaignId, insertBacking.amount);
+    await this.updateCampaignFunding(data.campaignId, data.amount);
     return backing;
   }
 
-  async getBackingsByUser(userId: number): Promise<Backing[]> {
-    return Array.from(this.backings.values()).filter(b => b.userId === userId);
-  }
+  async getBackingsByUser(userId: number) { return Array.from(this.backings.values()).filter(b => b.userId === userId); }
 }

@@ -6,8 +6,19 @@ import { z } from "zod";
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
+  email: text("email"),
   password: text("password").notNull(),
   isAdmin: boolean("is_admin").default(false).notNull(),
+  // Onboarding fields
+  fullName: text("full_name"),
+  brandName: text("brand_name"),
+  country: text("country"),
+  instagram: text("instagram"),
+  tiktok: text("tiktok"),
+  website: text("website"),
+  launchReady: boolean("launch_ready"),
+  onboardingComplete: boolean("onboarding_complete").default(false),
+  googleId: text("google_id"),
 });
 
 export const rewardSchema = z.object({
@@ -22,7 +33,8 @@ export const campaigns = pgTable("campaigns", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   category: text("category").notNull(),
-  description: text("description").notNull(),
+  description: text("description").notNull(),      // short summary
+  fullStory: text("full_story"),                   // full campaign story
   goalAmount: integer("goal_amount").notNull(),
   currentAmount: integer("current_amount").default(0).notNull(),
   imageUrl: text("image_url"),
@@ -30,7 +42,9 @@ export const campaigns = pgTable("campaigns", {
   transparencyInfo: text("transparency_info"),
   milestones: jsonb("milestones").$type<{ title: string; target: number; completed: boolean }[]>(),
   rewards: jsonb("rewards").$type<Reward[]>(),
-  status: text("status").default("pending").notNull(),
+  deliveryDate: text("delivery_date"),             // estimated delivery
+  refundPolicy: text("refund_policy"),             // refund/delay policy
+  status: text("status").default("draft").notNull(), // draft | pending | approved | rejected | completed
 });
 
 export const tiers = pgTable("tiers", {
@@ -49,8 +63,8 @@ export const backings = pgTable("backings", {
   tierId: integer("tier_id"),
 });
 
-export const insertUserSchema = createInsertSchema(users).omit({ id: true, isAdmin: true });
-export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true, status: true });
+export const insertUserSchema = createInsertSchema(users).omit({ id: true, isAdmin: true, onboardingComplete: true });
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true });
 export const insertTierSchema = createInsertSchema(tiers).omit({ id: true });
 export const insertBackingSchema = createInsertSchema(backings).omit({ id: true });
 
