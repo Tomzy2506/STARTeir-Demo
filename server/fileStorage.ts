@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { User, Campaign, Tier, Backing, InsertUser, InsertCampaign, InsertTier, InsertBacking } from "@shared/schema";
+import type { User, Campaign, Tier, Backing, CampaignFollower, InsertUser, InsertCampaign, InsertTier, InsertBacking } from "@shared/schema";
 import type { IStorage } from "./storage";
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
@@ -20,30 +20,36 @@ export class FileStorage implements IStorage {
   private campaigns: Map<number, Campaign>;
   private tiers: Map<number, Tier>;
   private backings: Map<number, Backing>;
+  private followers: Map<number, CampaignFollower>;
   private userIdCounter: number;
   private campaignIdCounter: number;
   private tierIdCounter: number;
   private backingIdCounter: number;
+  private followerIdCounter: number;
 
   constructor() {
     const u: User[] = readJson("users.json", []);
     const c: Campaign[] = readJson("campaigns.json", []);
     const t: Tier[] = readJson("tiers.json", []);
     const b: Backing[] = readJson("backings.json", []);
+    const f: CampaignFollower[] = readJson("followers.json", []);
     this.users = new Map(u.map(x => [x.id, x]));
     this.campaigns = new Map(c.map(x => [x.id, x]));
     this.tiers = new Map(t.map(x => [x.id, x]));
     this.backings = new Map(b.map(x => [x.id, x]));
+    this.followers = new Map(f.map(x => [x.id, x]));
     this.userIdCounter = u.length ? Math.max(...u.map(x => x.id)) + 1 : 1;
     this.campaignIdCounter = c.length ? Math.max(...c.map(x => x.id)) + 1 : 1;
     this.tierIdCounter = t.length ? Math.max(...t.map(x => x.id)) + 1 : 1;
     this.backingIdCounter = b.length ? Math.max(...b.map(x => x.id)) + 1 : 1;
+    this.followerIdCounter = f.length ? Math.max(...f.map(x => x.id)) + 1 : 1;
   }
 
   private saveUsers() { writeJson("users.json", Array.from(this.users.values())); }
   private saveCampaigns() { writeJson("campaigns.json", Array.from(this.campaigns.values())); }
   private saveTiers() { writeJson("tiers.json", Array.from(this.tiers.values())); }
   private saveBackings() { writeJson("backings.json", Array.from(this.backings.values())); }
+  private saveFollowers() { writeJson("followers.json", Array.from(this.followers.values())); }
 
   async getUser(id: number) { return this.users.get(id); }
   async getUserByUsername(username: string) { return Array.from(this.users.values()).find(u => u.username === username); }
@@ -166,4 +172,16 @@ export class FileStorage implements IStorage {
 
   async getBackingsByUser(userId: number) { return Array.from(this.backings.values()).filter(b => b.userId === userId); }
   async getAllBackings() { return Array.from(this.backings.values()); }
+
+  async addCampaignFollower(campaignId: number, email: string): Promise<void> {
+    const existing = Array.from(this.followers.values()).find(f => f.campaignId === campaignId && f.email === email);
+    if (existing) return;
+    const id = this.followerIdCounter++;
+    this.followers.set(id, { id, campaignId, email });
+    this.saveFollowers();
+  }
+
+  async getCampaignFollowers(campaignId: number): Promise<string[]> {
+    return Array.from(this.followers.values()).filter(f => f.campaignId === campaignId).map(f => f.email);
+  }
 }

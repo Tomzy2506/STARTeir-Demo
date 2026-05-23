@@ -295,6 +295,19 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(updated);
   });
 
+  // ── Campaign Followers (public — no auth required) ───────────────────────
+  app.post("/api/campaigns/:id/follow", async (req, res) => {
+    const id = Number(req.params.id);
+    const { email } = req.body;
+    if (!email || typeof email !== "string" || !email.includes("@"))
+      return res.status(400).json({ message: "A valid email address is required" });
+    const campaign = await storage.getCampaign(id);
+    if (!campaign || campaign.status !== "approved")
+      return res.status(404).json({ message: "Campaign not found" });
+    await storage.addCampaignFollower(id, email.toLowerCase().trim());
+    res.json({ message: "Subscribed" });
+  });
+
   // Static uploads
   const express = await import("express");
   app.use("/uploads", express.default.static(uploadsDir));

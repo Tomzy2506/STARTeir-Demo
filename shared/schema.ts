@@ -63,6 +63,12 @@ export const backings = pgTable("backings", {
   tierId: integer("tier_id"),
 });
 
+export type CampaignFollower = {
+  id: number;
+  campaignId: number;
+  email: string;
+};
+
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, isAdmin: true, onboardingComplete: true });
 export const insertCampaignSchema = createInsertSchema(campaigns).omit({ id: true, currentAmount: true });
 export const insertTierSchema = createInsertSchema(tiers).omit({ id: true });

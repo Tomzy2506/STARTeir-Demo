@@ -32,6 +32,10 @@ export interface IStorage {
   createBacking(backing: InsertBacking): Promise<Backing>;
   getBackingsByUser(userId: number): Promise<Backing[]>;
   getAllBackings(): Promise<Backing[]>;
+
+  // Campaign followers
+  addCampaignFollower(campaignId: number, email: string): Promise<void>;
+  getCampaignFollowers(campaignId: number): Promise<string[]>;
 }
 
 export const storage: IStorage = new FileStorage();

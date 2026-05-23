@@ -1,0 +1,88 @@
+Please update STARTeir with the following changes. Keep the build simple and do not overbuild.
+
+1. Branding / colours
+Update the site colours so the brand subtly reflects Ireland without looking cheesy or overly patriotic.
+
+Use a modern palette:
+- Deep emerald green as the primary colour
+- Soft cream / off-white backgrounds
+- Warm orange/gold as an accent
+- Dark navy or charcoal for text
+- Light muted green for cards/background sections
+
+Avoid shamrocks, flags, leprechaun-style visuals, or anything too obvious. The site should feel like a modern Irish startup platform.
+
+Apply the new colour palette consistently across:
+- Navbar
+- Buttons
+- Cards
+- Campaign pages
+- Forms
+- Admin panel
+- Dashboard
+- Progress bars
+- Badges
+
+2. Backer flow: no forced account creation
+Do not require supporters/backers to create accounts before paying.
+
+For now:
+- Only creators and admins need full accounts.
+- Supporters should go directly from the campaign page to Stripe checkout.
+- Remove any blocker that forces a backer to sign up or log in before supporting a campaign.
+
+The ideal flow should be:
+Campaign page → Choose reward tier → Stripe checkout → Thank-you page
+
+3. Follow campaign / Get updates feature
+Add an optional lightweight “Follow campaign” or “Get updates” feature on each public campaign page.
+
+This should:
+- Only require an email address
+- Not require account creation
+- Store the email against the campaign
+- Show a success message like: “You’re following this campaign. We’ll send you updates.”
+- Be visually small and non-intrusive, placed near the campaign updates/reward area.
+
+This is for building a mailing list without hurting conversion.
+
+4. Stripe checkout instructions
+For reward/payment buttons:
+- Supporters should click a reward tier and go directly to the Stripe Payment Link.
+- At Stripe checkout, the creator should collect:
+  - Full name
+  - Email
+  - Shipping address where applicable
+  - Clothing size where applicable
+
+Add helper text on the campaign page:
+“Payments are processed securely through Stripe. No STARTeir account is required to support this campaign.”
+
+5. Thank-you page after payment
+Add a public thank-you page, e.g. /thank-you
+
+After successful payment, Stripe should redirect supporters to this page.
+
+The thank-you page should say:
+- Thank you for supporting this campaign
+- Your payment was processed securely through Stripe
+- The creator will contact supporters with campaign updates and reward fulfilment details
+- Button to return to the campaign
+- Button to discover more campaigns
+
+6. Keep creator/admin accounts required
+Creators still need accounts to:
+- Create campaigns
+- Save drafts
+- Submit campaigns for review
+- Manage their campaigns
+
+Admins still need accounts to:
+- Approve/reject campaigns
+- View submitted projects
+
+7. Keep conversion as the priority
+The supporter experience should be as low-friction as possible. Do not add unnecessary signup prompts, popups, dashboards, or extra steps before payment.
+
+This is the current priority:
+Make it easy for Mochlann supporters to land on the campaign page, understand the project, choose a reward, and pay through Stripe.
