@@ -8,60 +8,60 @@
   --font-display: 'Outfit', sans-serif;
   --font-body: 'Inter', sans-serif;
 
-  /* Modern Irish Palette */
-  --background: 40 50% 97%;
-  --foreground: 215 38% 14%;
-
-  --primary: 153 60% 28%;
+  /* Vibrant Purple/Indigo Palette */
+  --background: 0 0% 100%;
+  --foreground: 222 47% 11%;
+  
+  --primary: 250 85% 60%;
   --primary-foreground: 0 0% 100%;
-
-  --secondary: 153 20% 93%;
-  --secondary-foreground: 153 60% 28%;
-
-  --muted: 40 20% 93%;
-  --muted-foreground: 215 16% 47%;
-
-  --accent: 38 85% 52%;
+  
+  --secondary: 250 20% 96%;
+  --secondary-foreground: 250 85% 60%;
+  
+  --muted: 210 40% 96.1%;
+  --muted-foreground: 215.4 16.3% 46.9%;
+  
+  --accent: 35 95% 60%; /* Orange accent for call-to-actions */
   --accent-foreground: 0 0% 100%;
-
+  
   --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 0 0% 100%;
+  --destructive-foreground: 210 40% 98%;
 
-  --border: 153 15% 87%;
-  --input: 153 15% 87%;
-  --ring: 153 60% 28%;
-
+  --border: 214.3 31.8% 91.4%;
+  --input: 214.3 31.8% 91.4%;
+  --ring: 250 85% 60%;
+  
   --radius: 0.75rem;
-
+  
   --card: 0 0% 100%;
-  --card-foreground: 215 38% 14%;
+  --card-foreground: 222 47% 11%;
 }
 
 .dark {
-  --background: 215 38% 10%;
-  --foreground: 40 30% 95%;
-
-  --primary: 153 55% 42%;
+  --background: 222 47% 11%;
+  --foreground: 210 40% 98%;
+  
+  --primary: 250 85% 65%;
   --primary-foreground: 0 0% 100%;
-
-  --secondary: 153 20% 18%;
-  --secondary-foreground: 40 30% 95%;
-
-  --muted: 215 25% 18%;
-  --muted-foreground: 215 15% 60%;
-
-  --accent: 38 85% 52%;
+  
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+  
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+  
+  --accent: 35 95% 60%;
   --accent-foreground: 0 0% 100%;
-
+  
   --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 0 0% 100%;
-
-  --border: 215 25% 20%;
-  --input: 215 25% 20%;
-  --ring: 153 55% 42%;
-
-  --card: 215 38% 12%;
-  --card-foreground: 40 30% 95%;
+  --destructive-foreground: 210 40% 98%;
+  
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+  --ring: 250 85% 65%;
+  
+  --card: 222 47% 10%;
+  --card-foreground: 210 40% 98%;
 }
 
 @layer base {
@@ -69,7 +69,7 @@
     @apply bg-background text-foreground antialiased font-body selection:bg-primary/20;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
-
+  
   h1, h2, h3, h4, h5, h6 {
     @apply font-display font-bold tracking-tight text-foreground;
   }
@@ -79,11 +79,11 @@
   .text-balance {
     text-wrap: balance;
   }
-
+  
   .glass-panel {
     @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
   }
-
+  
   .dark .glass-panel {
     @apply bg-black/60 backdrop-blur-md border border-white/10 shadow-xl;
   }
