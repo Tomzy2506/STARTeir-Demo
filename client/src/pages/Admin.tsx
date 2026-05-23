@@ -15,7 +15,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Trash2, ImageIcon, LogOut, Upload, Link, CheckCircle, XCircle, Clock } from "lucide-react";
+import { Pencil, Trash2, ImageIcon, LogOut, Upload, Link, CheckCircle, XCircle, Clock, Download } from "lucide-react";
 
 const CATEGORIES = ["Clothing", "Technology", "Design", "Games", "Art", "Music", "Film"];
 
@@ -403,6 +403,14 @@ function CampaignRow({
               <XCircle className="w-4 h-4 mr-1" /> Reject
             </Button>
           </>
+        )}
+        {isAdmin && (
+          <a href={`/api/admin/campaigns/${campaign.id}/export`} download
+            data-testid={`button-export-${campaign.id}`}>
+            <Button variant="outline" size="sm" className="text-violet-700 border-violet-200 hover:bg-violet-50">
+              <Download className="w-4 h-4 mr-1" /> Export
+            </Button>
+          </a>
         )}
         <Button variant="outline" size="sm" onClick={() => onEdit(campaign)} data-testid={`button-edit-${campaign.id}`}>
           <Pencil className="w-4 h-4 mr-1" /> Edit

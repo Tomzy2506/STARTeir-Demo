@@ -348,6 +348,45 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(await storage.updateCampaign(id, req.body));
   });
 
+  // ── Admin CSV Export ─────────────────────────────────────────────────────
+  app.get("/api/admin/campaigns/:id/export", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const campaign = await storage.getCampaign(id);
+    if (!campaign) return res.status(404).json({ message: "Not found" });
+
+    const followers = await storage.getCampaignFollowers(id);
+    const rewards: any[] = (campaign.rewards as any[]) ?? [];
+
+    const rows: string[] = [];
+
+    rows.push("=== CAMPAIGN FOLLOWERS / UPDATE SUBSCRIBERS ===");
+    rows.push("Email");
+    if (followers.length === 0) {
+      rows.push("(no subscribers yet)");
+    } else {
+      followers.forEach(email => rows.push(email));
+    }
+
+    rows.push("");
+    rows.push("=== REWARD TIERS & STRIPE PAYMENT LINKS ===");
+    rows.push('"Reward Title","Description","Stripe Payment Link"');
+    if (rewards.length === 0) {
+      rows.push("(no rewards configured)");
+    } else {
+      rewards.forEach(r => {
+        const title = `"${(r.title ?? "").replace(/"/g, '""')}"`;
+        const desc  = `"${(r.description ?? "").replace(/"/g, '""')}"`;
+        const link  = `"${(r.stripeLink ?? "").replace(/"/g, '""')}"`;
+        rows.push([title, desc, link].join(","));
+      });
+    }
+
+    const safeTitle = campaign.title.replace(/[^a-z0-9]/gi, "_").toLowerCase();
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeTitle}_export.csv"`);
+    res.send(rows.join("\n"));
+  });
+
   app.delete("/api/admin/campaigns/:id", requireAdmin, async (req, res) => {
     const id = Number(req.params.id);
     if (!await storage.getCampaign(id)) return res.status(404).json({ message: "Not found" });

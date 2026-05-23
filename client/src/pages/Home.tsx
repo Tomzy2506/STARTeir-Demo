@@ -137,7 +137,7 @@ export default function Home() {
       <section className="py-24 bg-foreground text-background relative overflow-hidden">
         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/20 rounded-full blur-[100px] pointer-events-none" />
         <div className="container mx-auto px-4 relative z-10 text-center max-w-3xl">
-          <h2 className="text-3xl md:text-5xl font-display font-bold mb-6">Ready to bring your idea to life?</h2>
+          <h2 className="text-3xl md:text-5xl font-display font-bold mb-6 text-background">Ready to bring your idea to life?</h2>
           <p className="text-lg text-background/70 mb-10 leading-relaxed">
             STARTeir is launching its first pilot campaigns. Submit yours for review and be part of something new.
           </p>
