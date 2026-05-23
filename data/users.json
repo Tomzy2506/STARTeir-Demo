@@ -1,18 +1,1 @@
-[
-  {
-    "id": 1,
-    "username": "admin",
-    "email": null,
-    "password": "$2b$12$wMSwUtzprOtmAO9bmqw5PuXA9lAN0V3BEGdhhlSiP4dwnHRSBXHx6",
-    "isAdmin": true,
-    "fullName": null,
-    "brandName": null,
-    "country": null,
-    "instagram": null,
-    "tiktok": null,
-    "website": null,
-    "launchReady": null,
-    "onboardingComplete": false,
-    "googleId": null
-  }
-]
+[{"id":1,"username":"admin","email":null,"password":"$2b$12$wMSwUtzprOtmAO9bmqw5PuXA9lAN0V3BEGdhhlSiP4dwnHRSBXHx6","isAdmin":true,"fullName":null,"brandName":null,"country":null,"instagram":null,"tiktok":null,"website":null,"launchReady":null,"onboardingComplete":false,"googleId":null}]

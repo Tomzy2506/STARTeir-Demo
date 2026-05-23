@@ -165,4 +165,5 @@ export class FileStorage implements IStorage {
   }
 
   async getBackingsByUser(userId: number) { return Array.from(this.backings.values()).filter(b => b.userId === userId); }
+  async getAllBackings() { return Array.from(this.backings.values()); }
 }

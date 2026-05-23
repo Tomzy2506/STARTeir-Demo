@@ -90,10 +90,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Google OAuth
   const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-  const replitDomain = process.env.REPLIT_DOMAINS?.split(",")[0];
+  // Prefer explicit override, then try all Replit domains, then fallback to localhost
+  const allReplitDomains = (process.env.REPLIT_DOMAINS || "").split(",").filter(Boolean);
+  const primaryDomain = allReplitDomains[0];
   const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL
-    || (replitDomain ? `https://${replitDomain}/api/auth/google/callback` : "http://localhost:5000/api/auth/google/callback");
+    || (primaryDomain ? `https://${primaryDomain}/api/auth/google/callback` : "http://localhost:5000/api/auth/google/callback");
   const googleEnabled = !!(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET);
+  console.log(`[OAuth] Google enabled: ${googleEnabled}, callback URL: ${GOOGLE_CALLBACK_URL}`);
 
   if (googleEnabled) {
     passport.use(new GoogleStrategy(
@@ -212,6 +215,25 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       if (!user) return res.status(404).json({ message: "User not found" });
       res.json(safeUser(user));
     } catch { res.status(400).json({ message: "Invalid input" }); }
+  });
+
+  // ── Stats Route ───────────────────────────────────────────────────────────
+  app.get("/api/stats", async (_req, res) => {
+    const allCampaigns = await storage.getCampaigns();
+    const liveCampaigns = allCampaigns.filter(c => c.status === "approved");
+    const allBackings = await storage.getAllBackings();
+    const totalFunded = liveCampaigns.reduce((sum, c) => sum + (c.currentAmount || 0), 0);
+    const uniqueBackers = new Set(allBackings.map(b => b.userId)).size;
+    res.json({
+      liveProjects: liveCampaigns.length,
+      totalFunded,
+      totalBackers: uniqueBackers,
+    });
+  });
+
+  // ── OAuth debug (callback URL) ────────────────────────────────────────────
+  app.get("/api/auth/google/callback-url", (_req, res) => {
+    res.json({ callbackUrl: GOOGLE_CALLBACK_URL, enabled: googleEnabled });
   });
 
   // Google OAuth routes
