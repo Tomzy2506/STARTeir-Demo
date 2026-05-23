@@ -6,6 +6,7 @@ import { useCampaigns } from "@/hooks/use-campaigns";
 import { CampaignCard } from "@/components/CampaignCard";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
+import { usePageMeta } from "@/lib/usePageMeta";
 
 interface Stats {
   liveProjects: number;
@@ -14,6 +15,7 @@ interface Stats {
 }
 
 export default function Home() {
+  usePageMeta("Fund the Future of Creativity & Tech", "STARTeir connects Irish creators with supporters. Discover and back innovative campaigns across fashion, technology, art, and more.");
   const { data: campaigns, isLoading } = useCampaigns();
   const { data: stats } = useQuery<Stats>({
     queryKey: ["/api/stats"],

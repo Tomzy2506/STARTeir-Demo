@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -16,6 +17,7 @@ const COUNTRIES = [
 ];
 
 export default function Onboarding() {
+  usePageMeta("Set Up Your Profile", "Tell us about yourself and your brand so we can set up your STARTeir creator profile.");
   const { user, isLoading } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();

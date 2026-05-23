@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
@@ -37,6 +38,7 @@ const STATUS_ICONS: Record<string, any> = {
 };
 
 export default function Admin() {
+  usePageMeta("Admin Panel", "STARTeir platform administration — review and approve campaigns.");
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);

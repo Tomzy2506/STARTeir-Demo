@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Filter, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { usePageMeta } from "@/lib/usePageMeta";
 
 const CATEGORIES = ["All", "Technology", "Art", "Film", "Games", "Music", "Design"];
 
 export default function Discover() {
+  usePageMeta("Discover Campaigns", "Browse live crowdfunding campaigns on STARTeir. Support Irish creators across fashion, technology, art, music, and more.");
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   

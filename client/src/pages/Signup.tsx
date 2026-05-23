@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ const signupSchema = z.object({
 type SignupData = z.infer<typeof signupSchema>;
 
 export default function Signup() {
+  usePageMeta("Create an Account", "Join STARTeir as a creator. Sign up to submit your campaign, build a following, and get funded by supporters.");
   const { signup, isSigningUp } = useAuth();
   const [passwordValue, setPasswordValue] = useState("");
   const [showStrength, setShowStrength] = useState(false);

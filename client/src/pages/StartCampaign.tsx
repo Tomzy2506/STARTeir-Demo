@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,6 +23,7 @@ function emptyReward(): RewardDraft {
 }
 
 export default function StartCampaign() {
+  usePageMeta("Start a Campaign", "Launch your crowdfunding campaign on STARTeir. Tell your story, set your goal, and connect with supporters.");
   const { user, isLoading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();

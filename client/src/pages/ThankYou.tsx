@@ -2,8 +2,10 @@ import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Link, useSearch } from "wouter";
 import { CheckCircle2, ArrowLeft, Compass } from "lucide-react";
+import { usePageMeta } from "@/lib/usePageMeta";
 
 export default function ThankYou() {
+  usePageMeta("Thank You for Your Support", "Your payment was processed securely through Stripe. The creator will be in touch with campaign updates and reward details.");
   const search = useSearch();
   const params = new URLSearchParams(search);
   const campaignId = params.get("campaign");

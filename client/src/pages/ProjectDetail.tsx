@@ -16,6 +16,7 @@ import { Loader2 } from "lucide-react";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { usePageMeta } from "@/lib/usePageMeta";
 import type { Reward } from "@shared/schema";
 
 export default function ProjectDetail() {
@@ -25,6 +26,11 @@ export default function ProjectDetail() {
   const { toast } = useToast();
   const [followEmail, setFollowEmail] = useState("");
   const [followed, setFollowed] = useState(false);
+
+  usePageMeta(
+    campaign?.title ?? "Campaign",
+    campaign?.description ?? "Back this campaign on STARTeir and help bring a creative Irish project to life."
+  );
 
   const followMutation = useMutation({
     mutationFn: () => apiRequest("POST", `/api/campaigns/${id}/follow`, { email: followEmail }),

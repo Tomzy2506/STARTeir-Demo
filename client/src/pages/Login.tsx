@@ -1,5 +1,6 @@
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
+import { usePageMeta } from "@/lib/usePageMeta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,7 @@ const loginSchema = z.object({
 type LoginData = z.infer<typeof loginSchema>;
 
 export default function Login() {
+  usePageMeta("Log in", "Log in to your STARTeir account to manage your campaigns and track your projects.");
   const { login, isLoggingIn } = useAuth();
   const search = useSearch();
   const errorParam = new URLSearchParams(search).get("error");
