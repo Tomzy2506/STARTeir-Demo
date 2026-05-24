@@ -397,11 +397,6 @@ function RewardCard({ reward, campaignId }: { reward: Reward; campaignId: number
             onError={e => { e.currentTarget.parentElement!.style.display = "none"; }} />
         </div>
       )}
-      {!reward.imageUrl && (
-        <div className="w-full h-12 bg-gradient-to-br from-primary/5 to-primary/15 flex items-center justify-center">
-          <ImageIcon className="w-4 h-4 text-primary/30" />
-        </div>
-      )}
       <div className="p-4 space-y-2">
         <p className="font-bold text-sm">{reward.title}</p>
         {reward.description && <p className="text-xs text-muted-foreground leading-relaxed">{reward.description}</p>}
