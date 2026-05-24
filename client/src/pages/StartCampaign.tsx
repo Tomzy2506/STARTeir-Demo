@@ -49,10 +49,13 @@ export default function StartCampaign() {
   });
   const [imageTab, setImageTab] = useState<"upload" | "url">("upload");
   const [isUploading, setIsUploading] = useState(false);
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [galleryUploading, setGalleryUploading] = useState(false);
   const [rewards, setRewards] = useState<RewardDraft[]>([]);
   const [submitMode, setSubmitMode] = useState<"draft" | "pending">("pending");
   const [populated, setPopulated] = useState(false);
   const mainFileRef = useRef<HTMLInputElement>(null);
+  const galleryFileRef = useRef<HTMLInputElement>(null);
   const rewardFileRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -88,6 +91,7 @@ export default function StartCampaign() {
       }));
       setRewards(existingRewards);
       if (existingCampaign.imageUrl) setImageTab("url");
+      if ((existingCampaign as any).galleryImages?.length) setGalleryImages((existingCampaign as any).galleryImages);
       setPopulated(true);
     }
   }, [existingCampaign, populated]);
@@ -114,6 +118,7 @@ export default function StartCampaign() {
         imageUrl: form.imageUrl || undefined, transparencyInfo: form.transparencyInfo || undefined,
         deliveryDate: form.deliveryDate || undefined, refundPolicy: form.refundPolicy || undefined,
         rewards: cleanRewards.length ? cleanRewards : undefined,
+        galleryImages: galleryImages.length ? galleryImages : undefined,
         status,
       };
       if (isEditing) {
@@ -156,6 +161,17 @@ export default function StartCampaign() {
     try { const url = await uploadImage(file); setForm(f => ({ ...f, imageUrl: url })); toast({ title: "Image uploaded" }); }
     catch { toast({ title: "Upload failed", variant: "destructive" }); }
     finally { setIsUploading(false); }
+  }
+
+  async function handleGalleryFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []); if (!files.length) return;
+    setGalleryUploading(true);
+    try {
+      const urls = await Promise.all(files.map(uploadImage));
+      setGalleryImages(prev => [...prev, ...urls]);
+      toast({ title: `${urls.length} photo${urls.length > 1 ? "s" : ""} added` });
+    } catch { toast({ title: "Upload failed", variant: "destructive" }); }
+    finally { setGalleryUploading(false); if (galleryFileRef.current) galleryFileRef.current.value = ""; }
   }
 
   async function handleRewardFile(idx: number, e: React.ChangeEvent<HTMLInputElement>) {
@@ -298,11 +314,41 @@ export default function StartCampaign() {
                     onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} />
                 )}
                 {form.imageUrl && (
-                  <div className="w-full h-52 rounded-xl overflow-hidden bg-muted border">
-                    <img src={form.imageUrl} alt="Preview" className="w-full h-full object-cover"
+                  <div className="w-full rounded-xl overflow-hidden bg-muted border">
+                    <img src={form.imageUrl} alt="Preview" className="w-full h-auto block"
                       onError={e => (e.currentTarget.style.display = "none")} />
                   </div>
                 )}
+
+                {/* Gallery images */}
+                <div className="space-y-3 pt-2 border-t border-gray-100">
+                  <div>
+                    <p className="text-sm font-medium text-gray-700">Additional photos <span className="text-gray-400 font-normal">(optional)</span></p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Add more photos to show different angles, products, or behind-the-scenes shots. You can select multiple at once.</p>
+                  </div>
+                  <input ref={galleryFileRef} type="file" accept="image/*" multiple className="hidden" onChange={handleGalleryFiles} />
+                  {galleryImages.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2">
+                      {galleryImages.map((url, i) => (
+                        <div key={i} className="relative rounded-lg overflow-hidden bg-muted group">
+                          <img src={url} alt="" className="w-full h-24 object-cover" />
+                          <button type="button"
+                            onClick={() => setGalleryImages(p => p.filter((_, j) => j !== i))}
+                            className="absolute top-1 right-1 bg-black/60 text-white rounded-full w-5 h-5 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                            data-testid={`button-remove-gallery-${i}`}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <button type="button"
+                    onClick={() => galleryFileRef.current?.click()}
+                    disabled={galleryUploading}
+                    className="flex items-center gap-2 text-sm text-violet-600 font-medium hover:text-violet-700 disabled:opacity-50 transition-colors"
+                    data-testid="button-add-gallery-photos">
+                    <Plus className="w-4 h-4" />
+                    {galleryUploading ? "Uploading..." : galleryImages.length > 0 ? "Add more photos" : "Add photos"}
+                  </button>
+                </div>
               </CardContent>
             </Card>
 

@@ -110,17 +110,28 @@ export default function ProjectDetail() {
           {/* Left: Main content */}
           <div className="lg:col-span-2 space-y-8">
 
-            {/* Cinematic banner image */}
-            <div className="w-full h-64 md:h-80 rounded-2xl overflow-hidden bg-muted shadow-md">
+            {/* Main image — natural aspect ratio */}
+            <div className="w-full rounded-2xl overflow-hidden bg-muted shadow-md">
               {campaign.imageUrl
-                ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-full object-cover" />
+                ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-auto block" />
                 : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground gap-2">
+                  <div className="w-full h-48 flex flex-col items-center justify-center text-muted-foreground gap-2">
                     <ImageIcon className="w-10 h-10 opacity-30" />
                     <p className="text-sm">No image yet</p>
                   </div>
                 )}
             </div>
+
+            {/* Gallery images */}
+            {(campaign as any).galleryImages?.length > 0 && (
+              <div className="grid grid-cols-2 gap-3">
+                {((campaign as any).galleryImages as string[]).map((url, i) => (
+                  <div key={i} className="rounded-xl overflow-hidden bg-muted shadow-sm">
+                    <img src={url} alt={`${campaign.title} photo ${i + 2}`} className="w-full h-auto block" />
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Stripe / backer notice */}
             <div className="flex items-start gap-3 bg-secondary border border-primary/15 rounded-xl p-4">
