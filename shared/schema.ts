@@ -1,5 +1,5 @@
 
-import { pgTable, text, serial, integer, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, jsonb, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -62,12 +62,21 @@ export const backings = pgTable("backings", {
   tierId: integer("tier_id"),
 });
 
-export type CampaignFollower = {
-  id: number;
-  campaignId: number;
-  email: string;
-};
+export const campaignFollowers = pgTable("campaign_followers", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull(),
+  email: text("email").notNull(),
+});
 
+export const campaignUpdates = pgTable("campaign_updates", {
+  id: serial("id").primaryKey(),
+  campaignId: integer("campaign_id").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type CampaignFollower = typeof campaignFollowers.$inferSelect;
 export type CampaignUpdate = {
   id: number;
   campaignId: number;

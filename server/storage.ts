@@ -5,7 +5,7 @@ import type {
   Backing, InsertBacking,
   CampaignUpdate,
 } from "@shared/schema";
-import { FileStorage } from "./fileStorage";
+import { DatabaseStorage } from "./dbStorage";
 
 export interface IStorage {
   // Users
@@ -43,4 +43,4 @@ export interface IStorage {
   getCampaignUpdates(campaignId: number): Promise<CampaignUpdate[]>;
 }
 
-export const storage: IStorage = new FileStorage();
+export const storage: IStorage = new DatabaseStorage();
