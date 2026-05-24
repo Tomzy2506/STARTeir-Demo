@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { eq, and, SQL } from "drizzle-orm";
 import {
-  users, campaigns, tiers, backings, campaignFollowers, campaignUpdates,
+  users, campaigns, tiers, backings, campaignFollowers, campaignUpdates, storedImages,
 } from "@shared/schema";
 import type {
   User, Campaign, Tier, Backing, CampaignUpdate,
@@ -176,6 +176,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(campaignUpdates.campaignId, campaignId))
       .orderBy(campaignUpdates.createdAt);
     return rows.map(r => ({ ...r, createdAt: r.createdAt.toISOString() })).reverse();
+  }
+
+  async saveImage(data: string, mimeType: string): Promise<number> {
+    const [img] = await db.insert(storedImages).values({ data, mimeType }).returning({ id: storedImages.id });
+    return img.id;
+  }
+
+  async getImage(id: number): Promise<{ data: string; mimeType: string } | undefined> {
+    const [img] = await db.select().from(storedImages).where(eq(storedImages.id, id));
+    return img ? { data: img.data, mimeType: img.mimeType } : undefined;
   }
 
   async fixEphemeralImageUrls(): Promise<void> {

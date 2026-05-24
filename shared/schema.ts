@@ -63,6 +63,12 @@ export const backings = pgTable("backings", {
   tierId: integer("tier_id"),
 });
 
+export const storedImages = pgTable("stored_images", {
+  id: serial("id").primaryKey(),
+  data: text("data").notNull(),
+  mimeType: text("mime_type").notNull().default("image/jpeg"),
+});
+
 export const campaignFollowers = pgTable("campaign_followers", {
   id: serial("id").primaryKey(),
   campaignId: integer("campaign_id").notNull(),

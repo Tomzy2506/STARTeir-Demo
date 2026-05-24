@@ -23,13 +23,7 @@ const uploadsDir = path.resolve(process.cwd(), "uploads");
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, uploadsDir),
-    filename: (_req, file, cb) => {
-      const unique = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-      cb(null, unique + path.extname(file.originalname));
-    },
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (file.mimetype.startsWith("image/")) cb(null, true);
@@ -383,12 +377,30 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.status(201).json(update);
   });
 
-  // ── Static uploads ────────────────────────────────────────────────────────
+  // ── Static uploads (legacy — backward compat for old /uploads/ URLs) ──────
   const express = await import("express");
   app.use("/uploads", express.default.static(uploadsDir));
-  app.post("/api/upload", requireAuth, upload.single("image"), (req: any, res: any) => {
+
+  // Serve images stored in the database
+  app.get("/api/images/:id", async (req, res) => {
+    const img = await storage.getImage(Number(req.params.id));
+    if (!img) return res.status(404).end();
+    const buf = Buffer.from(img.data, "base64");
+    res.setHeader("Content-Type", img.mimeType);
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(buf);
+  });
+
+  // Upload: save to database instead of disk — survives every deployment
+  app.post("/api/upload", requireAuth, upload.single("image"), async (req: any, res: any) => {
     if (!req.file) return res.status(400).json({ message: "No file uploaded" });
-    res.json({ url: `/uploads/${req.file.filename}` });
+    try {
+      const data = req.file.buffer.toString("base64");
+      const id = await storage.saveImage(data, req.file.mimetype);
+      res.json({ url: `/api/images/${id}` });
+    } catch (err: any) {
+      res.status(500).json({ message: "Image save failed" });
+    }
   });
 
   // ── Admin Routes ─────────────────────────────────────────────────────────
