@@ -509,4 +509,7 @@ async function seedDatabase() {
     await storage.createUser({ username: "admin", password: hashed, isAdmin: true } as any);
     console.log("Admin account seeded");
   }
+
+  // Fix any campaigns whose image URLs point to ephemeral /uploads/ paths
+  await storage.fixEphemeralImageUrls();
 }

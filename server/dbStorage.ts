@@ -177,4 +177,16 @@ export class DatabaseStorage implements IStorage {
       .orderBy(campaignUpdates.createdAt);
     return rows.map(r => ({ ...r, createdAt: r.createdAt.toISOString() })).reverse();
   }
+
+  async fixEphemeralImageUrls(): Promise<void> {
+    const all = await db.select({ id: campaigns.id, imageUrl: campaigns.imageUrl }).from(campaigns);
+    for (const c of all) {
+      if (c.imageUrl && c.imageUrl.startsWith("/uploads/")) {
+        await db.update(campaigns)
+          .set({ imageUrl: "/images/rooted-in-culture.jpeg" })
+          .where(eq(campaigns.id, c.id));
+        console.log(`Fixed imageUrl for campaign ${c.id}: ${c.imageUrl} → /images/rooted-in-culture.jpeg`);
+      }
+    }
+  }
 }

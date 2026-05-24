@@ -41,6 +41,9 @@ export interface IStorage {
   // Campaign updates
   createCampaignUpdate(data: { campaignId: number; title: string; body: string }): Promise<CampaignUpdate>;
   getCampaignUpdates(campaignId: number): Promise<CampaignUpdate[]>;
+
+  // Migrations
+  fixEphemeralImageUrls(): Promise<void>;
 }
 
 export const storage: IStorage = new DatabaseStorage();
