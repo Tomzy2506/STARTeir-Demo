@@ -302,15 +302,15 @@ export default function ProjectDetail() {
               {/* Creator — shown above rewards */}
               <Card className="border border-border">
                 <CardContent className="pt-4 pb-4">
-                  <Link href={`/creator/${campaign.creatorId}`}>
-                    <div className="flex items-center gap-3 mb-3 hover:opacity-80 transition-opacity cursor-pointer">
-                      <Avatar className="h-10 w-10">
+                  <Link href={`/creator/${campaign.creatorId}`} data-testid="link-view-creator-profile">
+                    <div className="flex items-center gap-3 mb-3 cursor-pointer group">
+                      <Avatar className="h-10 w-10 ring-2 ring-transparent group-hover:ring-primary/30 transition-all">
                         <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
                           {creatorName.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div>
-                        <p className="font-semibold text-sm hover:text-primary transition-colors">{creatorName}</p>
+                        <p className="font-semibold text-sm group-hover:text-primary transition-colors">{creatorName}</p>
                         <p className="text-xs text-muted-foreground">Campaign Creator</p>
                       </div>
                     </div>
@@ -344,11 +344,6 @@ export default function ProjectDetail() {
                       </a>
                     )}
                   </div>
-                  <Link href={`/creator/${campaign.creatorId}`}
-                    className="mt-3 flex items-center gap-1 text-xs text-primary font-medium hover:underline"
-                    data-testid="link-view-creator-profile">
-                    View creator profile <ExternalLink className="w-3 h-3" />
-                  </Link>
                 </CardContent>
               </Card>
 
