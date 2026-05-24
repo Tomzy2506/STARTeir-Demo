@@ -393,6 +393,14 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ── Admin Routes ─────────────────────────────────────────────────────────
 
+  app.patch("/api/admin/users/:id", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const { email, fullName, brandName, country, instagram, tiktok, website } = req.body;
+    const updated = await storage.updateUser(id, { email, fullName, brandName, country, instagram, tiktok, website } as any);
+    if (!updated) return res.status(404).json({ message: "User not found" });
+    res.json({ id: updated.id, username: updated.username, email: updated.email, fullName: updated.fullName });
+  });
+
   app.get("/api/admin/campaigns", requireAdmin, async (req, res) => {
     const status = req.query.status as string | undefined;
     res.json(await storage.getCampaigns({ status }));
