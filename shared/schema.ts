@@ -9,7 +9,6 @@ export const users = pgTable("users", {
   email: text("email"),
   password: text("password").notNull(),
   isAdmin: boolean("is_admin").default(false).notNull(),
-  // Onboarding fields
   fullName: text("full_name"),
   brandName: text("brand_name"),
   country: text("country"),
@@ -33,8 +32,8 @@ export const campaigns = pgTable("campaigns", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   category: text("category").notNull(),
-  description: text("description").notNull(),      // short summary
-  fullStory: text("full_story"),                   // full campaign story
+  description: text("description").notNull(),
+  fullStory: text("full_story"),
   goalAmount: integer("goal_amount").notNull(),
   currentAmount: integer("current_amount").default(0).notNull(),
   imageUrl: text("image_url"),
@@ -42,9 +41,9 @@ export const campaigns = pgTable("campaigns", {
   transparencyInfo: text("transparency_info"),
   milestones: jsonb("milestones").$type<{ title: string; target: number; completed: boolean }[]>(),
   rewards: jsonb("rewards").$type<Reward[]>(),
-  deliveryDate: text("delivery_date"),             // estimated delivery
-  refundPolicy: text("refund_policy"),             // refund/delay policy
-  status: text("status").default("draft").notNull(), // draft | pending | approved | rejected | completed
+  deliveryDate: text("delivery_date"),
+  refundPolicy: text("refund_policy"),
+  status: text("status").default("draft").notNull(),
 });
 
 export const tiers = pgTable("tiers", {
@@ -67,6 +66,14 @@ export type CampaignFollower = {
   id: number;
   campaignId: number;
   email: string;
+};
+
+export type CampaignUpdate = {
+  id: number;
+  campaignId: number;
+  title: string;
+  body: string;
+  createdAt: string;
 };
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, isAdmin: true, onboardingComplete: true });

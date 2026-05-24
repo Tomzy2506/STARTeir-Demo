@@ -3,6 +3,7 @@ import type {
   Campaign, InsertCampaign,
   Tier, InsertTier,
   Backing, InsertBacking,
+  CampaignUpdate,
 } from "@shared/schema";
 import { FileStorage } from "./fileStorage";
 
@@ -36,6 +37,10 @@ export interface IStorage {
   // Campaign followers
   addCampaignFollower(campaignId: number, email: string): Promise<void>;
   getCampaignFollowers(campaignId: number): Promise<string[]>;
+
+  // Campaign updates
+  createCampaignUpdate(data: { campaignId: number; title: string; body: string }): Promise<CampaignUpdate>;
+  getCampaignUpdates(campaignId: number): Promise<CampaignUpdate[]>;
 }
 
 export const storage: IStorage = new FileStorage();

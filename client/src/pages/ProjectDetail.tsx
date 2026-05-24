@@ -8,16 +8,17 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  Clock, Share2, CheckCircle2, Gift, ExternalLink,
-  ImageIcon, Globe, Instagram, CalendarClock, ShieldCheck, Info, Bell
+  CheckCircle2, Gift, ExternalLink, ImageIcon, Globe, Instagram,
+  CalendarClock, ShieldCheck, Info, Bell, Copy, Share2, MessageCircle,
+  Megaphone, ChevronRight
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { usePageMeta } from "@/lib/usePageMeta";
-import type { Reward } from "@shared/schema";
+import type { Reward, CampaignUpdate } from "@shared/schema";
 
 export default function ProjectDetail() {
   const [, params] = useRoute("/project/:id");
@@ -31,6 +32,12 @@ export default function ProjectDetail() {
     campaign?.title ?? "Campaign",
     campaign?.description ?? "Back this campaign on STARTeir and help bring a creative Irish project to life."
   );
+
+  const { data: updates = [] } = useQuery<CampaignUpdate[]>({
+    queryKey: ["/api/campaigns", id, "updates"],
+    queryFn: () => fetch(`/api/campaigns/${id}/updates`).then(r => r.json()),
+    enabled: !!campaign,
+  });
 
   const followMutation = useMutation({
     mutationFn: () => apiRequest("POST", `/api/campaigns/${id}/follow`, { email: followEmail }),
@@ -62,176 +69,255 @@ export default function ProjectDetail() {
   const pct = Math.min(Math.round((campaign.currentAmount / campaign.goalAmount) * 100), 100);
   const rewards: Reward[] = (campaign as any).rewards ?? [];
   const creatorName: string = (campaign as any).creatorName || "Creator";
+  const campaignUrl = typeof window !== "undefined" ? window.location.href : "";
+
+  function share(platform: string) {
+    const title = campaign!.title;
+    const url = campaignUrl;
+    if (platform === "copy") {
+      navigator.clipboard.writeText(url);
+      toast({ title: "Link copied to clipboard!" });
+    } else if (platform === "whatsapp") {
+      window.open(`https://wa.me/?text=${encodeURIComponent(title + " — " + url)}`, "_blank");
+    } else if (platform === "twitter") {
+      window.open(`https://x.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`, "_blank");
+    } else if (platform === "facebook") {
+      window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, "_blank");
+    }
+  }
 
   return (
     <div className="min-h-screen bg-background pb-20">
       <Navbar />
 
-      {/* Header */}
-      <div className="bg-background pt-10 pb-8 border-b">
+      {/* Page header */}
+      <div className="bg-background pt-8 pb-6 border-b">
         <div className="container mx-auto px-4">
-          <div className="flex gap-2 mb-4">
+          <div className="flex gap-2 mb-3">
             <Badge variant="secondary" className="bg-primary/10 text-primary">{campaign.category}</Badge>
             <Badge variant="outline" className="text-xs text-muted-foreground border-dashed">Pilot Campaign</Badge>
           </div>
-          <h1 className="text-4xl md:text-5xl font-display font-bold mb-4">{campaign.title}</h1>
-          <p className="text-xl text-muted-foreground max-w-3xl">{campaign.description}</p>
+          <h1 className="text-3xl md:text-4xl font-display font-bold mb-3 leading-tight">{campaign.title}</h1>
+          <p className="text-lg text-muted-foreground max-w-3xl">{campaign.description}</p>
         </div>
       </div>
 
-      <div className="container mx-auto px-4 py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
 
           {/* Left: Main content */}
-          <div className="lg:col-span-2 space-y-10">
-            {/* Cover image */}
-            <div className="aspect-video rounded-2xl overflow-hidden bg-muted shadow-lg">
+          <div className="lg:col-span-2 space-y-8">
+
+            {/* Cinematic banner image */}
+            <div className="w-full h-64 md:h-80 rounded-2xl overflow-hidden bg-muted shadow-md">
               {campaign.imageUrl
                 ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-full object-cover" />
-                : <div className="w-full h-full flex items-center justify-center text-muted-foreground">No image provided</div>}
+                : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground gap-2">
+                    <ImageIcon className="w-10 h-10 opacity-30" />
+                    <p className="text-sm">No image yet</p>
+                  </div>
+                )}
             </div>
 
-            {/* Stripe / backer info notice */}
+            {/* Stripe / backer notice */}
             <div className="flex items-start gap-3 bg-secondary border border-primary/15 rounded-xl p-4">
               <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
               <p className="text-sm text-foreground/80">
-                <strong className="text-foreground">Payments are processed securely through Stripe.</strong> No STARTeir account is required to support this campaign. STARTeir is currently running pilot campaigns — all projects are reviewed before going live.
+                <strong className="text-foreground">Payments are processed securely through Stripe.</strong> No STARTeir account is required to support this campaign.
               </p>
             </div>
 
             {/* Story */}
-            <div className="space-y-6">
-              <h3 className="text-2xl font-bold font-display">About this project</h3>
-              <div className="prose prose-lg max-w-none text-foreground/80 leading-relaxed whitespace-pre-wrap">
-                {(campaign as any).fullStory || campaign.description}
+            {((campaign as any).fullStory || campaign.description) && (
+              <div className="space-y-5">
+                <h2 className="text-2xl font-bold font-display border-b border-border pb-3">About this project</h2>
+                <div className="prose prose-lg max-w-none text-foreground/80 leading-relaxed whitespace-pre-wrap">
+                  {(campaign as any).fullStory || campaign.description}
+                </div>
               </div>
+            )}
 
-              {/* Transparency */}
-              {campaign.transparencyInfo && (
-                <div className="mt-4 p-6 bg-primary/5 rounded-xl border border-primary/10">
-                  <h4 className="text-lg font-bold font-display flex items-center gap-2 mb-3">
-                    <ShieldCheck className="w-5 h-5 text-primary" /> Transparency & Ethics
-                  </h4>
-                  <p className="text-base text-muted-foreground">{campaign.transparencyInfo}</p>
-                </div>
-              )}
+            {/* Transparency */}
+            {campaign.transparencyInfo && (
+              <div className="p-5 bg-primary/5 rounded-xl border border-primary/10">
+                <h3 className="text-base font-bold font-display flex items-center gap-2 mb-2">
+                  <ShieldCheck className="w-4 h-4 text-primary" /> Where the funds go
+                </h3>
+                <p className="text-sm text-muted-foreground leading-relaxed">{campaign.transparencyInfo}</p>
+              </div>
+            )}
 
-              {/* Timeline & Policy */}
-              {((campaign as any).deliveryDate || (campaign as any).refundPolicy) && (
-                <div className="grid md:grid-cols-2 gap-4 mt-4">
-                  {(campaign as any).deliveryDate && (
-                    <div className="p-5 rounded-xl bg-muted border border-border">
-                      <div className="flex items-center gap-2 mb-2">
-                        <CalendarClock className="w-5 h-5 text-primary" />
-                        <span className="font-semibold">Estimated Delivery</span>
-                      </div>
-                      <p className="text-muted-foreground text-sm">{(campaign as any).deliveryDate}</p>
+            {/* Timeline & Policy */}
+            {((campaign as any).deliveryDate || (campaign as any).refundPolicy) && (
+              <div className="grid md:grid-cols-2 gap-4">
+                {(campaign as any).deliveryDate && (
+                  <div className="p-5 rounded-xl bg-muted border border-border">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <CalendarClock className="w-4 h-4 text-primary" />
+                      <span className="font-semibold text-sm">Estimated Delivery</span>
                     </div>
-                  )}
-                  {(campaign as any).refundPolicy && (
-                    <div className="p-5 rounded-xl bg-muted border border-border">
-                      <div className="flex items-center gap-2 mb-2">
-                        <ShieldCheck className="w-5 h-5 text-primary" />
-                        <span className="font-semibold">Refund Policy</span>
-                      </div>
-                      <p className="text-muted-foreground text-sm">{(campaign as any).refundPolicy}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Milestones */}
-              {campaign.milestones && campaign.milestones.length > 0 && (
-                <div>
-                  <h4 className="text-xl font-bold font-display mb-4">Milestones</h4>
-                  <div className="space-y-3">
-                    {campaign.milestones.map((m, i) => (
-                      <div key={i} className="flex items-start gap-4 p-4 rounded-lg bg-muted/50 border border-border">
-                        <div className="mt-0.5">
-                          {m.completed
-                            ? <CheckCircle2 className="w-5 h-5 text-primary" />
-                            : <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30" />}
-                        </div>
-                        <div>
-                          <p className={`font-semibold ${m.completed ? "text-foreground" : "text-muted-foreground"}`}>{m.title}</p>
-                          <p className="text-sm text-muted-foreground">Target: €{m.target.toLocaleString()}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Follow / get updates */}
-              <div className="border border-border rounded-xl p-5 bg-card">
-                <div className="flex items-center gap-2 mb-3">
-                  <Bell className="w-4 h-4 text-primary" />
-                  <h4 className="font-semibold text-sm">Get campaign updates</h4>
-                </div>
-                {followed ? (
-                  <div className="flex items-center gap-2 text-sm text-primary font-medium">
-                    <CheckCircle2 className="w-4 h-4" />
-                    You're following this campaign. We'll send you updates.
-                  </div>
-                ) : (
-                  <div className="flex gap-2">
-                    <Input
-                      type="email"
-                      placeholder="your@email.com"
-                      value={followEmail}
-                      onChange={e => setFollowEmail(e.target.value)}
-                      className="flex-1 h-9 text-sm"
-                      data-testid="input-follow-email"
-                      onKeyDown={e => { if (e.key === "Enter") followMutation.mutate(); }}
-                    />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 px-4 text-sm border-primary/30 text-primary hover:bg-primary/5"
-                      onClick={() => followMutation.mutate()}
-                      disabled={followMutation.isPending || !followEmail}
-                      data-testid="button-follow-campaign"
-                    >
-                      {followMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Follow"}
-                    </Button>
+                    <p className="text-muted-foreground text-sm">{(campaign as any).deliveryDate}</p>
                   </div>
                 )}
-                <p className="text-xs text-muted-foreground mt-2">No account needed. Unsubscribe at any time.</p>
+                {(campaign as any).refundPolicy && (
+                  <div className="p-5 rounded-xl bg-muted border border-border">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <ShieldCheck className="w-4 h-4 text-primary" />
+                      <span className="font-semibold text-sm">Refund Policy</span>
+                    </div>
+                    <p className="text-muted-foreground text-sm">{(campaign as any).refundPolicy}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Milestones */}
+            {campaign.milestones && campaign.milestones.length > 0 && (
+              <div>
+                <h3 className="text-lg font-bold font-display mb-3">Milestones</h3>
+                <div className="space-y-2">
+                  {campaign.milestones.map((m, i) => (
+                    <div key={i} className="flex items-start gap-3 p-4 rounded-lg bg-muted/50 border border-border">
+                      <div className="mt-0.5">
+                        {m.completed
+                          ? <CheckCircle2 className="w-5 h-5 text-primary" />
+                          : <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30" />}
+                      </div>
+                      <div>
+                        <p className={`font-semibold text-sm ${m.completed ? "text-foreground" : "text-muted-foreground"}`}>{m.title}</p>
+                        <p className="text-xs text-muted-foreground">Target: €{m.target.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Share buttons */}
+            <div className="border border-border rounded-xl p-5 bg-card">
+              <div className="flex items-center gap-2 mb-3">
+                <Share2 className="w-4 h-4 text-primary" />
+                <h4 className="font-semibold text-sm">Share this campaign</h4>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={() => share("copy")}
+                  data-testid="button-share-copy">
+                  <Copy className="w-3.5 h-3.5" /> Copy link
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 text-xs text-green-700 border-green-200 hover:bg-green-50"
+                  onClick={() => share("whatsapp")} data-testid="button-share-whatsapp">
+                  <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 text-xs text-sky-700 border-sky-200 hover:bg-sky-50"
+                  onClick={() => share("twitter")} data-testid="button-share-twitter">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                  X / Twitter
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1.5 text-xs text-blue-700 border-blue-200 hover:bg-blue-50"
+                  onClick={() => share("facebook")} data-testid="button-share-facebook">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                  Facebook
+                </Button>
               </div>
             </div>
+
+            {/* Follow / get updates */}
+            <div className="border border-border rounded-xl p-5 bg-card">
+              <div className="flex items-center gap-2 mb-3">
+                <Bell className="w-4 h-4 text-primary" />
+                <h4 className="font-semibold text-sm">Get campaign updates</h4>
+              </div>
+              {followed ? (
+                <div className="flex items-center gap-2 text-sm text-primary font-medium">
+                  <CheckCircle2 className="w-4 h-4" />
+                  You're following this campaign. We'll send you updates.
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Input
+                    type="email"
+                    placeholder="your@email.com"
+                    value={followEmail}
+                    onChange={e => setFollowEmail(e.target.value)}
+                    className="flex-1 h-9 text-sm"
+                    data-testid="input-follow-email"
+                    onKeyDown={e => { if (e.key === "Enter") followMutation.mutate(); }}
+                  />
+                  <Button
+                    size="sm"
+                    className="h-9 px-4 text-sm"
+                    onClick={() => followMutation.mutate()}
+                    disabled={followMutation.isPending || !followEmail}
+                    data-testid="button-follow-campaign"
+                  >
+                    {followMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Follow"}
+                  </Button>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground mt-2">No account needed. Unsubscribe at any time.</p>
+            </div>
+
+            {/* Campaign Updates */}
+            {updates.length > 0 && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold font-display flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-primary" /> Campaign Updates
+                </h2>
+                {updates.map(update => (
+                  <div key={update.id} className="border border-border rounded-xl p-5 bg-card">
+                    <div className="flex items-start justify-between gap-2 mb-2">
+                      <h3 className="font-semibold text-base">{update.title}</h3>
+                      <span className="text-xs text-muted-foreground flex-shrink-0">
+                        {new Date(update.createdAt).toLocaleDateString("en-IE", { day: "numeric", month: "short", year: "numeric" })}
+                      </span>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{update.body}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Right: Sidebar */}
-          <div className="space-y-6">
-            <div className="sticky top-24 space-y-5">
+          {/* Right: Sticky sidebar */}
+          <div className="space-y-5">
+            <div className="lg:sticky lg:top-24 space-y-4">
 
-              {/* Progress */}
-              <Card className="border-2 border-primary/15 shadow-xl shadow-primary/5">
-                <CardHeader>
+              {/* Progress card */}
+              <Card className="border-2 border-primary/20 shadow-xl shadow-primary/5">
+                <CardHeader className="pb-3">
                   <div className="space-y-2">
                     <div className="flex items-baseline gap-1 flex-wrap">
                       <span className="text-3xl font-bold text-primary">€{campaign.currentAmount.toLocaleString()}</span>
-                      <span className="text-muted-foreground text-sm">of €{campaign.goalAmount.toLocaleString()} goal</span>
+                      <span className="text-muted-foreground text-sm">of €{campaign.goalAmount.toLocaleString()}</span>
                     </div>
-                    <Progress value={pct} className="h-2.5" />
-                    <p className="text-sm text-muted-foreground">{pct}% funded</p>
+                    <Progress value={pct} className="h-2" />
+                    <p className="text-sm text-muted-foreground font-medium">{pct}% funded</p>
                   </div>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <Button variant="outline" className="w-full" onClick={() => {
-                    navigator.clipboard.writeText(window.location.href);
-                    toast({ title: "Link copied to clipboard!" });
-                  }} data-testid="button-share-campaign">
-                    <Share2 className="w-4 h-4 mr-2" /> Share this campaign
-                  </Button>
-                </CardContent>
               </Card>
+
+              {/* Rewards — prominent */}
+              {rewards.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-primary" />
+                    <h3 className="font-display font-bold text-base">Support this project</h3>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Choose a reward — you'll go directly to Stripe checkout. No account needed.
+                  </p>
+                  {rewards.map((reward, i) => (
+                    <RewardCard key={i} reward={reward} campaignId={id} />
+                  ))}
+                </div>
+              )}
 
               {/* Creator */}
               <Card className="border border-border">
-                <CardContent className="pt-5 pb-4">
-                  <div className="flex items-center gap-3 mb-3">
-                    <Avatar className="h-10 w-10">
+                <CardContent className="pt-4 pb-4">
+                  <div className="flex items-center gap-3 mb-2">
+                    <Avatar className="h-9 w-9">
                       <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
                         {creatorName.charAt(0).toUpperCase()}
                       </AvatarFallback>
@@ -241,7 +327,7 @@ export default function ProjectDetail() {
                       <p className="text-xs text-muted-foreground">Campaign Creator</p>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2 mt-2">
+                  <div className="flex flex-wrap gap-3 mt-2">
                     {(campaign as any).creatorInstagram && (
                       <a href={(campaign as any).creatorInstagram} target="_blank" rel="noopener noreferrer"
                         className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
@@ -258,26 +344,10 @@ export default function ProjectDetail() {
                 </CardContent>
               </Card>
 
-              {/* Rewards */}
-              {rewards.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Gift className="w-4 h-4 text-primary" />
-                    <h3 className="font-display font-bold text-base">Back this project</h3>
-                  </div>
-                  <p className="text-xs text-muted-foreground -mt-1">
-                    Choose a reward below — you'll be taken directly to Stripe checkout. No account needed.
-                  </p>
-                  {rewards.map((reward, i) => (
-                    <RewardCard key={i} reward={reward} campaignId={id} />
-                  ))}
-                </div>
-              )}
-
               {/* Trust badge */}
-              <div className="flex items-center gap-2 p-3 bg-secondary rounded-xl border border-primary/10 text-xs text-muted-foreground">
-                <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
-                Payments processed securely via Stripe. No STARTeir account required.
+              <div className="flex items-start gap-2 p-3 bg-secondary rounded-xl border border-primary/10 text-xs text-muted-foreground">
+                <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
+                <span>Payments processed securely via Stripe. No STARTeir account required to support this campaign.</span>
               </div>
             </div>
           </div>
@@ -301,30 +371,30 @@ function RewardCard({ reward, campaignId }: { reward: Reward; campaignId: number
     : null;
 
   return (
-    <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden hover:border-primary/40 hover:shadow-md transition-all">
+    <div className="rounded-xl border-2 border-border bg-card shadow-sm overflow-hidden hover:border-primary/50 hover:shadow-md transition-all group">
       {reward.imageUrl && (
-        <div className="w-full h-32 overflow-hidden bg-muted">
-          <img src={reward.imageUrl} alt={reward.title} className="w-full h-full object-cover"
+        <div className="w-full h-28 overflow-hidden bg-muted">
+          <img src={reward.imageUrl} alt={reward.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             onError={e => { e.currentTarget.parentElement!.style.display = "none"; }} />
         </div>
       )}
       {!reward.imageUrl && (
-        <div className="w-full h-16 bg-gradient-to-br from-primary/5 to-primary/15 flex items-center justify-center">
-          <ImageIcon className="w-5 h-5 text-primary/30" />
+        <div className="w-full h-12 bg-gradient-to-br from-primary/5 to-primary/15 flex items-center justify-center">
+          <ImageIcon className="w-4 h-4 text-primary/30" />
         </div>
       )}
       <div className="p-4 space-y-2">
-        <p className="font-semibold text-sm">{reward.title}</p>
+        <p className="font-bold text-sm">{reward.title}</p>
         {reward.description && <p className="text-xs text-muted-foreground leading-relaxed">{reward.description}</p>}
         {stripeUrl ? (
           <a
             href={stripeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-2 flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors"
+            className="mt-3 flex items-center justify-center gap-1.5 w-full py-2.5 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
             data-testid={`button-back-reward-${reward.title}`}
           >
-            Back this reward <ExternalLink className="w-3 h-3" />
+            Back this reward <ChevronRight className="w-4 h-4" />
           </a>
         ) : (
           <p className="text-xs text-muted-foreground italic">Payment link coming soon</p>

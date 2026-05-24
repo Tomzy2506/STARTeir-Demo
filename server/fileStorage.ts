@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import type { User, Campaign, Tier, Backing, CampaignFollower, InsertUser, InsertCampaign, InsertTier, InsertBacking } from "@shared/schema";
+import type { User, Campaign, Tier, Backing, CampaignFollower, CampaignUpdate, InsertUser, InsertCampaign, InsertTier, InsertBacking } from "@shared/schema";
 import type { IStorage } from "./storage";
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
@@ -21,11 +21,13 @@ export class FileStorage implements IStorage {
   private tiers: Map<number, Tier>;
   private backings: Map<number, Backing>;
   private followers: Map<number, CampaignFollower>;
+  private updates: Map<number, CampaignUpdate>;
   private userIdCounter: number;
   private campaignIdCounter: number;
   private tierIdCounter: number;
   private backingIdCounter: number;
   private followerIdCounter: number;
+  private updateIdCounter: number;
 
   constructor() {
     const u: User[] = readJson("users.json", []);
@@ -33,16 +35,19 @@ export class FileStorage implements IStorage {
     const t: Tier[] = readJson("tiers.json", []);
     const b: Backing[] = readJson("backings.json", []);
     const f: CampaignFollower[] = readJson("followers.json", []);
+    const up: CampaignUpdate[] = readJson("updates.json", []);
     this.users = new Map(u.map(x => [x.id, x]));
     this.campaigns = new Map(c.map(x => [x.id, x]));
     this.tiers = new Map(t.map(x => [x.id, x]));
     this.backings = new Map(b.map(x => [x.id, x]));
     this.followers = new Map(f.map(x => [x.id, x]));
+    this.updates = new Map(up.map(x => [x.id, x]));
     this.userIdCounter = u.length ? Math.max(...u.map(x => x.id)) + 1 : 1;
     this.campaignIdCounter = c.length ? Math.max(...c.map(x => x.id)) + 1 : 1;
     this.tierIdCounter = t.length ? Math.max(...t.map(x => x.id)) + 1 : 1;
     this.backingIdCounter = b.length ? Math.max(...b.map(x => x.id)) + 1 : 1;
     this.followerIdCounter = f.length ? Math.max(...f.map(x => x.id)) + 1 : 1;
+    this.updateIdCounter = up.length ? Math.max(...up.map(x => x.id)) + 1 : 1;
   }
 
   private saveUsers() { writeJson("users.json", Array.from(this.users.values())); }
@@ -50,6 +55,7 @@ export class FileStorage implements IStorage {
   private saveTiers() { writeJson("tiers.json", Array.from(this.tiers.values())); }
   private saveBackings() { writeJson("backings.json", Array.from(this.backings.values())); }
   private saveFollowers() { writeJson("followers.json", Array.from(this.followers.values())); }
+  private saveUpdates() { writeJson("updates.json", Array.from(this.updates.values())); }
 
   async getUser(id: number) { return this.users.get(id); }
   async getUserByUsername(username: string) { return Array.from(this.users.values()).find(u => u.username === username); }
@@ -183,5 +189,25 @@ export class FileStorage implements IStorage {
 
   async getCampaignFollowers(campaignId: number): Promise<string[]> {
     return Array.from(this.followers.values()).filter(f => f.campaignId === campaignId).map(f => f.email);
+  }
+
+  async createCampaignUpdate(data: { campaignId: number; title: string; body: string }): Promise<CampaignUpdate> {
+    const id = this.updateIdCounter++;
+    const update: CampaignUpdate = {
+      id,
+      campaignId: data.campaignId,
+      title: data.title,
+      body: data.body,
+      createdAt: new Date().toISOString(),
+    };
+    this.updates.set(id, update);
+    this.saveUpdates();
+    return update;
+  }
+
+  async getCampaignUpdates(campaignId: number): Promise<CampaignUpdate[]> {
+    return Array.from(this.updates.values())
+      .filter(u => u.campaignId === campaignId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 }

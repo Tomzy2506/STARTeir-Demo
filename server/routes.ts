@@ -16,6 +16,7 @@ import {
   sendAdminCampaignNotification,
   sendCampaignApprovedEmail,
   sendCampaignRejectedEmail,
+  sendFollowerConfirmationEmail,
 } from "./email";
 
 const uploadsDir = path.resolve(process.cwd(), "uploads");
@@ -38,7 +39,6 @@ const upload = multer({
 
 const SessionStore = MemoryStore(session);
 
-// Rate limiter
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -63,6 +63,19 @@ export const passwordComplexitySchema = z.string()
 function safeUser(user: any) {
   const { password: _, ...safe } = user;
   return safe;
+}
+
+// Detect if a major field changed that requires re-review
+function hasMajorChange(existing: any, updates: any): boolean {
+  if (updates.goalAmount !== undefined && updates.goalAmount !== existing.goalAmount) return true;
+  if (updates.refundPolicy !== undefined && updates.refundPolicy !== existing.refundPolicy) return true;
+  if (updates.deliveryDate !== undefined && updates.deliveryDate !== existing.deliveryDate) return true;
+  if (updates.rewards !== undefined) {
+    const oldLinks = ((existing.rewards ?? []) as any[]).map((r: any) => r.stripeLink).join(",");
+    const newLinks = ((updates.rewards ?? []) as any[]).map((r: any) => r.stripeLink).join(",");
+    if (oldLinks !== newLinks) return true;
+  }
+  return false;
 }
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
@@ -90,7 +103,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   // Google OAuth
   const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
   const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
-  // Prefer explicit override, then try all Replit domains, then fallback to localhost
   const allReplitDomains = (process.env.REPLIT_DOMAINS || "").split(",").filter(Boolean);
   const primaryDomain = allReplitDomains[0];
   const GOOGLE_CALLBACK_URL = process.env.GOOGLE_CALLBACK_URL
@@ -150,7 +162,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       const emailExists = await storage.getUserByEmail(email);
       if (emailExists) return res.status(400).json({ message: "An account with this email already exists" });
 
-      // Auto-generate username from email if not provided
       const base = rawUsername?.trim() || email.split("@")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
       let username = base, i = 1;
       while (await storage.getUserByUsername(username)) username = `${base}${i++}`;
@@ -170,7 +181,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!checkRateLimit(ip)) return res.status(429).json({ message: "Too many attempts. Wait 15 minutes." });
     try {
       const { email, password, username } = req.body;
-      // Support login by email OR username (admin fallback)
       let user = email ? await storage.getUserByEmail(email) : null;
       if (!user && username) user = await storage.getUserByUsername(username);
       if (!user) return res.status(401).json({ message: "Invalid email or password" });
@@ -204,7 +214,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(safeUser(user));
   });
 
-  // Onboarding
   app.patch("/api/user/onboarding", requireAuth, async (req, res) => {
     try {
       const { fullName, brandName, country, instagram, tiktok, website, launchReady } = req.body;
@@ -231,12 +240,10 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     });
   });
 
-  // ── OAuth debug (callback URL) ────────────────────────────────────────────
   app.get("/api/auth/google/callback-url", (_req, res) => {
     res.json({ callbackUrl: GOOGLE_CALLBACK_URL, enabled: googleEnabled });
   });
 
-  // Google OAuth routes
   app.get("/api/auth/google/status", (_req, res) => res.json({ enabled: googleEnabled }));
   app.get("/api/auth/google",
     (req, res, next) => { if (!googleEnabled) return res.status(501).json({ message: "Google Sign-In not configured" }); next(); },
@@ -249,7 +256,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
 
   // ── Campaign Routes ──────────────────────────────────────────────────────
 
-  // Public: only approved campaigns
   app.get(api.campaigns.list.path, async (req, res) => {
     const category = req.query.category as string | undefined;
     const creatorId = req.query.creatorId ? Number(req.query.creatorId) : undefined;
@@ -260,15 +266,18 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get(api.campaigns.get.path, async (req, res) => {
     const campaign = await storage.getCampaign(Number(req.params.id));
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-    // Attach creator info
     const creator = await storage.getUser(campaign.creatorId);
-    res.json({ ...campaign, creatorName: creator?.fullName || creator?.brandName || creator?.username || "Creator" });
+    res.json({
+      ...campaign,
+      creatorName: creator?.fullName || creator?.brandName || creator?.username || "Creator",
+      creatorInstagram: creator?.instagram,
+      creatorWebsite: creator?.website,
+    });
   });
 
   app.post(api.campaigns.create.path, requireAuth, async (req, res) => {
     try {
       const campaign = await storage.createCampaign({ ...req.body, creatorId: req.session.userId });
-      // Notify admin if submitted for review
       if (campaign.status === "pending") {
         const creator = await storage.getUser(req.session.userId);
         sendAdminCampaignNotification(campaign.title, creator?.username || "Unknown", campaign.id).catch(() => {});
@@ -280,22 +289,35 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // Update own campaign (creator editing draft)
+  // Update own campaign (creator self-editing)
   app.patch("/api/campaigns/:id", requireAuth, async (req, res) => {
     const id = Number(req.params.id);
     const campaign = await storage.getCampaign(id);
     if (!campaign) return res.status(404).json({ message: "Not found" });
     if (campaign.creatorId !== req.session.userId) return res.status(403).json({ message: "Forbidden" });
-    const updated = await storage.updateCampaign(id, req.body);
+
+    let updates = { ...req.body };
+
+    // If campaign is live and major fields changed, revert to pending review
+    if (campaign.status === "approved" && hasMajorChange(campaign, updates)) {
+      updates.status = "pending";
+    }
+
+    const updated = await storage.updateCampaign(id, updates);
+
     // Notify admin if newly submitted for review
-    if (req.body.status === "pending" && campaign.status !== "pending") {
+    if (
+      (updates.status === "pending" || req.body.status === "pending") &&
+      campaign.status !== "pending"
+    ) {
       const creator = await storage.getUser(req.session.userId);
       sendAdminCampaignNotification(campaign.title, creator?.username || "Unknown", campaign.id).catch(() => {});
     }
-    res.json(updated);
+
+    res.json({ ...updated, requiresReview: updates.status === "pending" && campaign.status === "approved" });
   });
 
-  // ── Campaign Followers (public — no auth required) ───────────────────────
+  // ── Campaign Followers ───────────────────────────────────────────────────
   app.post("/api/campaigns/:id/follow", async (req, res) => {
     const id = Number(req.params.id);
     const { email } = req.body;
@@ -305,10 +327,46 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!campaign || campaign.status !== "approved")
       return res.status(404).json({ message: "Campaign not found" });
     await storage.addCampaignFollower(id, email.toLowerCase().trim());
+    sendFollowerConfirmationEmail(email.toLowerCase().trim(), campaign.title, id).catch(() => {});
     res.json({ message: "Subscribed" });
   });
 
-  // Static uploads
+  // Get campaign followers (creator of this campaign OR admin)
+  app.get("/api/campaigns/:id/followers", requireAuth, async (req, res) => {
+    const id = Number(req.params.id);
+    const campaign = await storage.getCampaign(id);
+    if (!campaign) return res.status(404).json({ message: "Not found" });
+    const user = await storage.getUser(req.session.userId);
+    if (campaign.creatorId !== req.session.userId && !user?.isAdmin)
+      return res.status(403).json({ message: "Forbidden" });
+    const followers = await storage.getCampaignFollowers(id);
+    res.json(followers);
+  });
+
+  // ── Campaign Updates ──────────────────────────────────────────────────────
+
+  // Public: get updates for a campaign
+  app.get("/api/campaigns/:id/updates", async (req, res) => {
+    const id = Number(req.params.id);
+    const campaign = await storage.getCampaign(id);
+    if (!campaign) return res.status(404).json({ message: "Not found" });
+    res.json(await storage.getCampaignUpdates(id));
+  });
+
+  // Creator: post an update
+  app.post("/api/campaigns/:id/updates", requireAuth, async (req, res) => {
+    const id = Number(req.params.id);
+    const campaign = await storage.getCampaign(id);
+    if (!campaign) return res.status(404).json({ message: "Not found" });
+    if (campaign.creatorId !== req.session.userId) return res.status(403).json({ message: "Forbidden" });
+    const { title, body } = req.body;
+    if (!title?.trim() || !body?.trim())
+      return res.status(400).json({ message: "Title and body are required" });
+    const update = await storage.createCampaignUpdate({ campaignId: id, title: title.trim(), body: body.trim() });
+    res.status(201).json(update);
+  });
+
+  // ── Static uploads ────────────────────────────────────────────────────────
   const express = await import("express");
   app.use("/uploads", express.default.static(uploadsDir));
   app.post("/api/upload", requireAuth, upload.single("image"), (req: any, res: any) => {
@@ -331,7 +389,6 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     const campaign = await storage.setCampaignStatus(id, status);
     if (!campaign) return res.status(404).json({ message: "Not found" });
 
-    // Email creator
     const creator = await storage.getUser(campaign.creatorId);
     const creatorEmail = (creator as any)?.email;
     if (creatorEmail) {
@@ -348,7 +405,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     res.json(await storage.updateCampaign(id, req.body));
   });
 
-  // ── Admin CSV Export ─────────────────────────────────────────────────────
+  // Admin CSV export
   app.get("/api/admin/campaigns/:id/export", requireAdmin, async (req, res) => {
     const id = Number(req.params.id);
     const campaign = await storage.getCampaign(id);

@@ -7,13 +7,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
-import { useLocation } from "wouter";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useSearch } from "wouter";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Upload, Link, Clock, Plus, Trash2, Gift, ImageIcon, ShieldCheck, Info } from "lucide-react";
+import { Loader2, Upload, Link, Plus, Trash2, Gift, ImageIcon, ShieldCheck, Info, AlertTriangle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import type { Reward } from "@shared/schema";
+import type { Reward, Campaign } from "@shared/schema";
 
 const CATEGORIES = ["Clothing", "Technology", "Art", "Film", "Games", "Music", "Design", "Food & Drink", "Fashion", "Other"];
 
@@ -22,8 +22,21 @@ function emptyReward(): RewardDraft {
   return { title: "", description: "", stripeLink: "", imageUrl: "", _imageTab: "upload", _uploading: false };
 }
 
+const MAJOR_FIELDS = ["goalAmount", "refundPolicy", "deliveryDate"];
+
 export default function StartCampaign() {
-  usePageMeta("Start a Campaign", "Launch your crowdfunding campaign on STARTeir. Tell your story, set your goal, and connect with supporters.");
+  const search = useSearch();
+  const searchParams = new URLSearchParams(search);
+  const editId = searchParams.get("edit") ? Number(searchParams.get("edit")) : null;
+  const isEditing = !!editId;
+
+  usePageMeta(
+    isEditing ? "Edit Campaign" : "Start a Campaign",
+    isEditing
+      ? "Update your STARTeir campaign details."
+      : "Launch your crowdfunding campaign on STARTeir. Tell your story, set your goal, and connect with supporters."
+  );
+
   const { user, isLoading: authLoading } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -38,6 +51,7 @@ export default function StartCampaign() {
   const [isUploading, setIsUploading] = useState(false);
   const [rewards, setRewards] = useState<RewardDraft[]>([]);
   const [submitMode, setSubmitMode] = useState<"draft" | "pending">("pending");
+  const [populated, setPopulated] = useState(false);
   const mainFileRef = useRef<HTMLInputElement>(null);
   const rewardFileRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -45,24 +59,83 @@ export default function StartCampaign() {
     if (!authLoading && !user) setLocation("/login");
   }, [authLoading, user]);
 
+  // Load existing campaign if editing
+  const { data: existingCampaign } = useQuery<Campaign>({
+    queryKey: ["/api/campaigns", editId],
+    queryFn: () => fetch(`/api/campaigns/${editId}`).then(r => r.json()),
+    enabled: !!editId,
+  });
+
+  // Pre-populate form when existing campaign loads
+  useEffect(() => {
+    if (existingCampaign && !populated) {
+      setForm({
+        title: existingCampaign.title || "",
+        category: existingCampaign.category || "",
+        description: existingCampaign.description || "",
+        fullStory: existingCampaign.fullStory || "",
+        goalAmount: existingCampaign.goalAmount ? String(existingCampaign.goalAmount) : "",
+        imageUrl: existingCampaign.imageUrl || "",
+        transparencyInfo: existingCampaign.transparencyInfo || "",
+        deliveryDate: existingCampaign.deliveryDate || "",
+        refundPolicy: existingCampaign.refundPolicy || "",
+        termsAccepted: true,
+      });
+      const existingRewards: RewardDraft[] = ((existingCampaign.rewards ?? []) as Reward[]).map(r => ({
+        ...r,
+        _imageTab: "url" as const,
+        _uploading: false,
+      }));
+      setRewards(existingRewards);
+      if (existingCampaign.imageUrl) setImageTab("url");
+      setPopulated(true);
+    }
+  }, [existingCampaign, populated]);
+
+  // Detect if the pending edits include major changes (for live campaigns)
+  const isLiveCampaign = existingCampaign?.status === "approved";
+  function willRequireReview(): boolean {
+    if (!isLiveCampaign || !existingCampaign) return false;
+    if (Number(form.goalAmount) !== existingCampaign.goalAmount) return true;
+    if (form.refundPolicy !== (existingCampaign.refundPolicy ?? "")) return true;
+    if (form.deliveryDate !== (existingCampaign.deliveryDate ?? "")) return true;
+    const oldLinks = ((existingCampaign.rewards ?? []) as Reward[]).map(r => r.stripeLink).join(",");
+    const newLinks = rewards.map(r => r.stripeLink).join(",");
+    if (oldLinks !== newLinks) return true;
+    return false;
+  }
+
   const createMutation = useMutation({
     mutationFn: async (status: "draft" | "pending") => {
       const cleanRewards = rewards.filter(r => r.title.trim()).map(({ title, description, stripeLink, imageUrl }) => ({ title, description, stripeLink, imageUrl }));
-      return apiRequest("POST", "/api/campaigns", {
+      const payload = {
         title: form.title, category: form.category, description: form.description,
         fullStory: form.fullStory || undefined, goalAmount: Number(form.goalAmount),
         imageUrl: form.imageUrl || undefined, transparencyInfo: form.transparencyInfo || undefined,
         deliveryDate: form.deliveryDate || undefined, refundPolicy: form.refundPolicy || undefined,
         rewards: cleanRewards.length ? cleanRewards : undefined,
-        creatorId: user!.id, status,
-      });
+        status,
+      };
+      if (isEditing) {
+        return apiRequest("PATCH", `/api/campaigns/${editId}`, payload);
+      }
+      return apiRequest("POST", "/api/campaigns", { ...payload, creatorId: user!.id });
     },
-    onSuccess: (_, status) => {
+    onSuccess: async (res: any, status) => {
       queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
-      if (status === "draft") {
-        toast({ title: "Draft saved", description: "You can submit it for review from your dashboard." });
+      if (isEditing) {
+        const data = await res.json().catch(() => ({}));
+        if (data.requiresReview) {
+          toast({ title: "Changes saved — back under review", description: "Your major changes require re-approval. We'll notify you when it's live again." });
+        } else {
+          toast({ title: "Campaign updated", description: "Your changes have been saved." });
+        }
       } else {
-        toast({ title: "Submitted for review!", description: "We'll review your campaign and notify you when it's approved." });
+        if (status === "draft") {
+          toast({ title: "Draft saved", description: "You can submit it for review from your dashboard." });
+        } else {
+          toast({ title: "Submitted for review!", description: "We'll review your campaign and notify you when it's approved." });
+        }
       }
       setLocation("/dashboard");
     },
@@ -98,6 +171,18 @@ export default function StartCampaign() {
   }
 
   const canSubmit = form.title && form.category && form.description && form.goalAmount && form.termsAccepted;
+  const showReviewWarning = isEditing && isLiveCampaign && willRequireReview();
+
+  if (isEditing && !populated && !existingCampaign) {
+    return (
+      <div className="min-h-screen bg-muted/20">
+        <Navbar />
+        <div className="flex justify-center items-center py-32">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-muted/20">
@@ -105,18 +190,35 @@ export default function StartCampaign() {
       <div className="container mx-auto px-4 py-12">
         <div className="max-w-3xl mx-auto">
           <div className="text-center mb-10">
-            <h1 className="text-4xl font-display font-bold mb-3">Launch your campaign</h1>
-            <p className="text-muted-foreground text-lg">Tell your story and bring your project to life.</p>
+            <h1 className="text-4xl font-display font-bold mb-3">
+              {isEditing ? "Edit your campaign" : "Launch your campaign"}
+            </h1>
+            <p className="text-muted-foreground text-lg">
+              {isEditing ? "Update your campaign details below." : "Tell your story and bring your project to life."}
+            </p>
           </div>
 
           {/* Pilot notice */}
-          <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
-            <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="text-sm font-medium text-blue-800">STARTeir Pilot Platform</p>
-              <p className="text-sm text-blue-700 mt-0.5">Payments are processed securely through Stripe. STARTeir is currently running pilot campaigns — your project will be reviewed before going live.</p>
+          {!isEditing && (
+            <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6">
+              <Info className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-blue-800">STARTeir Pilot Platform</p>
+                <p className="text-sm text-blue-700 mt-0.5">Payments are processed securely through Stripe. Your project will be reviewed before going live.</p>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Re-review warning for live campaigns */}
+          {showReviewWarning && (
+            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-amber-800">Changes require re-approval</p>
+                <p className="text-sm text-amber-700 mt-0.5">You've changed the funding goal, reward Stripe links, delivery date, or refund policy. Saving will pause your campaign and send it back for admin review before it goes live again.</p>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-8">
             {/* 1. Basic details */}
@@ -134,7 +236,7 @@ export default function StartCampaign() {
                 <div className="grid md:grid-cols-2 gap-6">
                   <div className="space-y-2">
                     <Label>Category <span className="text-red-500">*</span></Label>
-                    <Select onValueChange={val => setForm(f => ({ ...f, category: val }))}>
+                    <Select value={form.category} onValueChange={val => setForm(f => ({ ...f, category: val }))}>
                       <SelectTrigger className="h-12" data-testid="select-category">
                         <SelectValue placeholder="Select a category" />
                       </SelectTrigger>
@@ -154,8 +256,11 @@ export default function StartCampaign() {
                 </div>
                 <div className="space-y-2">
                   <Label>Full Story</Label>
-                  <Textarea placeholder="Tell your full story — why this project, what you're building, who it's for, your background..." className="resize-none min-h-[180px]"
+                  <Textarea
+                    placeholder={"Tell your full story — you can structure it with sections like:\n\nThe Vision:\n\nWhy This Project Exists:\n\nWhat Funding Supports:\n\nLong-Term Goal:"}
+                    className="resize-none min-h-[200px]"
                     value={form.fullStory} onChange={e => setForm(f => ({ ...f, fullStory: e.target.value }))} data-testid="input-full-story" />
+                  <p className="text-xs text-muted-foreground">Tip: structure your story with sections like "The Vision", "Why This Project Exists", "What Funding Supports", and "Long-Term Goal".</p>
                 </div>
               </CardContent>
             </Card>
@@ -193,7 +298,7 @@ export default function StartCampaign() {
                     onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} />
                 )}
                 {form.imageUrl && (
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-muted border">
+                  <div className="w-full h-52 rounded-xl overflow-hidden bg-muted border">
                     <img src={form.imageUrl} alt="Preview" className="w-full h-full object-cover"
                       onError={e => (e.currentTarget.style.display = "none")} />
                   </div>
@@ -280,7 +385,7 @@ export default function StartCampaign() {
                 </div>
                 <div className="space-y-2">
                   <Label>Refund & Delay Policy</Label>
-                  <Textarea placeholder="e.g. If delivery is delayed by more than 3 months, backers will be notified and offered a refund. Payments are only collected once the campaign is approved and live." rows={3} className="resize-none"
+                  <Textarea placeholder="e.g. If delivery is delayed by more than 3 months, backers will be notified and offered a refund." rows={3} className="resize-none"
                     value={form.refundPolicy} onChange={e => setForm(f => ({ ...f, refundPolicy: e.target.value }))} data-testid="input-refund" />
                 </div>
                 <div className="space-y-2">
@@ -299,26 +404,46 @@ export default function StartCampaign() {
                   className="mt-1 w-4 h-4 rounded border-gray-300 text-primary cursor-pointer" data-testid="checkbox-terms" />
                 <Label htmlFor="terms" className="cursor-pointer text-sm text-gray-700 leading-relaxed">
                   <ShieldCheck className="w-4 h-4 text-primary inline mr-1.5 mb-0.5" />
-                  I confirm that the information provided is accurate and that I am responsible for delivering rewards to supporters. I understand that STARTeir is a pilot platform and that my campaign will be reviewed before going live.
+                  I confirm that the information provided is accurate and that I am responsible for delivering rewards to supporters.
+                  {isEditing && " I understand that major changes to a live campaign require admin re-approval."}
                 </Label>
               </div>
             </div>
 
             {/* Actions */}
             <div className="flex justify-end gap-4">
-              <Button type="button" variant="outline" size="lg"
-                disabled={!form.title || createMutation.isPending}
-                onClick={() => { setSubmitMode("draft"); createMutation.mutate("draft"); }}>
-                {createMutation.isPending && submitMode === "draft" && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                Save as Draft
-              </Button>
-              <Button type="button" size="lg" className="px-8 shadow-lg shadow-primary/25"
-                disabled={!canSubmit || createMutation.isPending}
-                onClick={() => { setSubmitMode("pending"); createMutation.mutate("pending"); }}
-                data-testid="button-submit">
-                {createMutation.isPending && submitMode === "pending" && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                Submit for Review
-              </Button>
+              {isEditing ? (
+                <>
+                  <Button type="button" variant="outline" size="lg"
+                    disabled={createMutation.isPending}
+                    onClick={() => setLocation("/dashboard")}>
+                    Cancel
+                  </Button>
+                  <Button type="button" size="lg" className="px-8 shadow-lg shadow-primary/25"
+                    disabled={!canSubmit || createMutation.isPending}
+                    onClick={() => { setSubmitMode("pending"); createMutation.mutate("pending"); }}
+                    data-testid="button-save-changes">
+                    {createMutation.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                    {showReviewWarning ? "Save & Re-submit for Review" : "Save Changes"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button type="button" variant="outline" size="lg"
+                    disabled={!form.title || createMutation.isPending}
+                    onClick={() => { setSubmitMode("draft"); createMutation.mutate("draft"); }}>
+                    {createMutation.isPending && submitMode === "draft" && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                    Save as Draft
+                  </Button>
+                  <Button type="button" size="lg" className="px-8 shadow-lg shadow-primary/25"
+                    disabled={!canSubmit || createMutation.isPending}
+                    onClick={() => { setSubmitMode("pending"); createMutation.mutate("pending"); }}
+                    data-testid="button-submit">
+                    {createMutation.isPending && submitMode === "pending" && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+                    Submit for Review
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         </div>

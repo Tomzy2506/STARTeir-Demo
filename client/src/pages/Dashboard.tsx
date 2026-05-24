@@ -1,25 +1,30 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Navbar } from "@/components/Navbar";
 import { usePageMeta } from "@/lib/usePageMeta";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation, Link } from "wouter";
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Plus, LayoutDashboard, User, Eye, Pencil, Send, Clock, CheckCircle2, XCircle, FileText, Globe } from "lucide-react";
+import {
+  Loader2, Plus, LayoutDashboard, User, Eye, Pencil, Send, Clock, CheckCircle2,
+  XCircle, FileText, Globe, Bell, Users, Download, MessageSquare, ChevronDown, ChevronUp, X
+} from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import type { Campaign } from "@shared/schema";
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; icon: any }> = {
-  draft:    { label: "Draft",           color: "bg-gray-100 text-gray-700",    icon: FileText },
-  pending:  { label: "Under Review",    color: "bg-yellow-100 text-yellow-800", icon: Clock },
-  approved: { label: "Live",            color: "bg-green-100 text-green-800",   icon: CheckCircle2 },
-  rejected: { label: "Not Approved",   color: "bg-red-100 text-red-800",       icon: XCircle },
-  completed:{ label: "Completed",       color: "bg-blue-100 text-blue-800",     icon: CheckCircle2 },
+  draft:     { label: "Draft",          color: "bg-gray-100 text-gray-700",    icon: FileText },
+  pending:   { label: "Under Review",   color: "bg-yellow-100 text-yellow-800", icon: Clock },
+  approved:  { label: "Live",           color: "bg-green-100 text-green-800",   icon: CheckCircle2 },
+  rejected:  { label: "Not Approved",  color: "bg-red-100 text-red-800",       icon: XCircle },
+  completed: { label: "Completed",      color: "bg-blue-100 text-blue-800",     icon: CheckCircle2 },
 };
 
 export default function Dashboard() {
@@ -81,7 +86,6 @@ export default function Dashboard() {
             </TabsTrigger>
           </TabsList>
 
-          {/* Campaigns tab */}
           <TabsContent value="campaigns">
             {campaignsLoading ? (
               <div className="flex justify-center py-16"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
@@ -97,11 +101,12 @@ export default function Dashboard() {
                 </CardContent>
               </Card>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-5">
                 {myCampaigns.map(campaign => (
-                  <CampaignRow
+                  <CampaignCard
                     key={campaign.id}
                     campaign={campaign}
+                    userId={user.id}
                     onSubmit={() => submitMutation.mutate(campaign.id)}
                     isSubmitting={submitMutation.isPending}
                   />
@@ -110,7 +115,6 @@ export default function Dashboard() {
             )}
           </TabsContent>
 
-          {/* Account tab */}
           <TabsContent value="account">
             <AccountDetails user={user} />
           </TabsContent>
@@ -120,58 +124,217 @@ export default function Dashboard() {
   );
 }
 
-function CampaignRow({ campaign, onSubmit, isSubmitting }: { campaign: Campaign; onSubmit: () => void; isSubmitting: boolean }) {
+function CampaignCard({
+  campaign, userId, onSubmit, isSubmitting
+}: {
+  campaign: Campaign; userId: number; onSubmit: () => void; isSubmitting: boolean
+}) {
   const status = STATUS_CONFIG[campaign.status] || STATUS_CONFIG.draft;
   const StatusIcon = status.icon;
   const pct = Math.min(100, Math.round((campaign.currentAmount / campaign.goalAmount) * 100));
+  const [showFollowers, setShowFollowers] = useState(false);
+  const [showUpdateForm, setShowUpdateForm] = useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: followers = [], isLoading: followersLoading } = useQuery<string[]>({
+    queryKey: ["/api/campaigns", campaign.id, "followers"],
+    queryFn: () => fetch(`/api/campaigns/${campaign.id}/followers`).then(r => r.json()),
+    enabled: showFollowers,
+  });
+
+  const postUpdateMutation = useMutation({
+    mutationFn: (data: { title: string; body: string }) =>
+      apiRequest("POST", `/api/campaigns/${campaign.id}/updates`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/campaigns", campaign.id, "updates"] });
+      setShowUpdateForm(false);
+      toast({ title: "Update posted!", description: "Supporters can now see your update on the campaign page." });
+    },
+    onError: () => toast({ title: "Could not post update", variant: "destructive" }),
+  });
+
+  function downloadFollowersCSV() {
+    if (!followers.length) return;
+    const csv = "Email\n" + followers.join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${campaign.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_followers.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex gap-4 items-start" data-testid={`card-campaign-${campaign.id}`}>
-      <div className="w-20 h-20 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
-        {campaign.imageUrl
-          ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-full object-cover" />
-          : <div className="w-full h-full flex items-center justify-center text-gray-300"><LayoutDashboard className="w-6 h-6" /></div>}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <h3 className="font-semibold text-gray-900 text-base">{campaign.title}</h3>
-          <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{campaign.category}</span>
-          <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${status.color}`}>
-            <StatusIcon className="w-3 h-3" /> {status.label}
-          </span>
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden" data-testid={`card-campaign-${campaign.id}`}>
+      {/* Main row */}
+      <div className="p-5 flex gap-4 items-start">
+        <div className="w-20 h-20 rounded-lg overflow-hidden bg-gray-100 flex-shrink-0">
+          {campaign.imageUrl
+            ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-full object-cover" />
+            : <div className="w-full h-full flex items-center justify-center text-gray-300"><LayoutDashboard className="w-6 h-6" /></div>}
         </div>
-        <p className="text-sm text-gray-500 mb-2 line-clamp-1">{campaign.description}</p>
-        <div className="flex items-center gap-3 text-sm">
-          <div className="w-32 bg-gray-100 rounded-full h-1.5">
-            <div className="bg-violet-500 h-1.5 rounded-full" style={{ width: `${pct}%` }} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <h3 className="font-semibold text-gray-900 text-base">{campaign.title}</h3>
+            <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{campaign.category}</span>
+            <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${status.color}`}>
+              <StatusIcon className="w-3 h-3" /> {status.label}
+            </span>
           </div>
-          <span className="text-gray-500 text-xs">€{campaign.currentAmount.toLocaleString()} / €{campaign.goalAmount.toLocaleString()}</span>
+          <p className="text-sm text-gray-500 mb-2 line-clamp-1">{campaign.description}</p>
+          <div className="flex items-center gap-3 text-sm">
+            <div className="w-32 bg-gray-100 rounded-full h-1.5">
+              <div className="bg-violet-500 h-1.5 rounded-full" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-gray-500 text-xs">€{campaign.currentAmount.toLocaleString()} / €{campaign.goalAmount.toLocaleString()}</span>
+          </div>
         </div>
-      </div>
-      <div className="flex gap-2 flex-shrink-0 flex-wrap justify-end">
-        {campaign.status === "draft" && (
-          <Button size="sm" onClick={onSubmit} disabled={isSubmitting}
-            className="bg-violet-600 hover:bg-violet-700 text-white" data-testid={`button-submit-${campaign.id}`}>
-            <Send className="w-3.5 h-3.5 mr-1" /> Submit for Review
-          </Button>
-        )}
-        {campaign.status === "approved" && (
+        <div className="flex gap-2 flex-shrink-0 flex-wrap justify-end">
+          {campaign.status === "draft" && (
+            <Button size="sm" onClick={onSubmit} disabled={isSubmitting}
+              className="bg-violet-600 hover:bg-violet-700 text-white" data-testid={`button-submit-${campaign.id}`}>
+              <Send className="w-3.5 h-3.5 mr-1" /> Submit for Review
+            </Button>
+          )}
+          {campaign.status === "approved" && (
+            <Link href={`/project/${campaign.id}`}>
+              <Button size="sm" variant="outline" className="gap-1" data-testid={`button-view-${campaign.id}`}>
+                <Globe className="w-3.5 h-3.5" /> View Live
+              </Button>
+            </Link>
+          )}
           <Link href={`/project/${campaign.id}`}>
-            <Button size="sm" variant="outline" className="gap-1" data-testid={`button-view-${campaign.id}`}>
-              <Globe className="w-3.5 h-3.5" /> View Live
+            <Button size="sm" variant="outline" data-testid={`button-preview-${campaign.id}`}>
+              <Eye className="w-3.5 h-3.5 mr-1" /> Preview
             </Button>
           </Link>
-        )}
-        <Link href={`/project/${campaign.id}`}>
-          <Button size="sm" variant="outline" data-testid={`button-preview-${campaign.id}`}>
-            <Eye className="w-3.5 h-3.5 mr-1" /> Preview
-          </Button>
-        </Link>
-        <Link href={`/start?edit=${campaign.id}`}>
-          <Button size="sm" variant="outline" data-testid={`button-edit-${campaign.id}`}>
-            <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
-          </Button>
-        </Link>
+          <Link href={`/start?edit=${campaign.id}`}>
+            <Button size="sm" variant="outline" data-testid={`button-edit-${campaign.id}`}>
+              <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* Action bar */}
+      <div className="border-t border-gray-100 px-5 py-2.5 flex gap-2 bg-gray-50/50 flex-wrap">
+        <Button size="sm" variant="ghost" className="h-8 text-xs gap-1.5 text-gray-600 hover:text-violet-700"
+          onClick={() => { setShowUpdateForm(v => !v); setShowFollowers(false); }}
+          data-testid={`button-post-update-${campaign.id}`}>
+          <MessageSquare className="w-3.5 h-3.5" />
+          Post an Update
+        </Button>
+        <Button size="sm" variant="ghost" className="h-8 text-xs gap-1.5 text-gray-600 hover:text-violet-700"
+          onClick={() => { setShowFollowers(v => !v); setShowUpdateForm(false); }}
+          data-testid={`button-show-followers-${campaign.id}`}>
+          <Users className="w-3.5 h-3.5" />
+          Followers
+          {showFollowers ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </Button>
+      </div>
+
+      {/* Post Update form */}
+      {showUpdateForm && (
+        <PostUpdateForm
+          onSubmit={data => postUpdateMutation.mutate(data)}
+          isPending={postUpdateMutation.isPending}
+          onClose={() => setShowUpdateForm(false)}
+        />
+      )}
+
+      {/* Followers panel */}
+      {showFollowers && (
+        <div className="border-t border-gray-100 p-5 bg-white">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Bell className="w-4 h-4 text-primary" />
+              <h4 className="font-semibold text-sm">Campaign Followers</h4>
+            </div>
+            <div className="flex gap-2">
+              {followers.length > 0 && (
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={downloadFollowersCSV}
+                  data-testid={`button-export-followers-${campaign.id}`}>
+                  <Download className="w-3 h-3" /> Export CSV
+                </Button>
+              )}
+              <button onClick={() => setShowFollowers(false)} className="text-gray-400 hover:text-gray-600 p-0.5 rounded">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          {followersLoading ? (
+            <div className="flex justify-center py-4"><Loader2 className="w-5 h-5 animate-spin text-primary" /></div>
+          ) : followers.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No followers yet. Share your campaign to get subscribers.</p>
+          ) : (
+            <div className="space-y-1 max-h-48 overflow-y-auto">
+              {followers.map(email => (
+                <div key={email} className="flex items-center gap-2 text-sm py-1 px-2 rounded hover:bg-gray-50">
+                  <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <span className="text-[10px] text-primary font-bold">{email[0].toUpperCase()}</span>
+                  </div>
+                  <span className="text-gray-700">{email}</span>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground pt-2">{followers.length} subscriber{followers.length !== 1 ? "s" : ""}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PostUpdateForm({
+  onSubmit, isPending, onClose
+}: {
+  onSubmit: (data: { title: string; body: string }) => void;
+  isPending: boolean;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+
+  return (
+    <div className="border-t border-gray-100 p-5 bg-white space-y-4">
+      <div className="flex items-center justify-between">
+        <h4 className="font-semibold text-sm flex items-center gap-2">
+          <MessageSquare className="w-4 h-4 text-primary" /> Post a Campaign Update
+        </h4>
+        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 p-0.5 rounded">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Update Title</Label>
+        <Input
+          placeholder="e.g. We hit 50% — thank you!"
+          value={title}
+          onChange={e => setTitle(e.target.value)}
+          data-testid="input-update-title"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Message</Label>
+        <Textarea
+          placeholder="Share what's happening with your project, progress made, or news for your supporters..."
+          rows={4}
+          className="resize-none text-sm"
+          value={body}
+          onChange={e => setBody(e.target.value)}
+          data-testid="input-update-body"
+        />
+      </div>
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" size="sm" onClick={onClose} disabled={isPending}>Cancel</Button>
+        <Button size="sm" onClick={() => onSubmit({ title, body })}
+          disabled={isPending || !title.trim() || !body.trim()}
+          data-testid="button-submit-update">
+          {isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}
+          Post Update
+        </Button>
       </div>
     </div>
   );

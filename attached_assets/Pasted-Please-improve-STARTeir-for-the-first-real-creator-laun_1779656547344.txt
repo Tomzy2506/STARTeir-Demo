@@ -1,0 +1,94 @@
+Please improve STARTeir for the first real creator launch. Focus on campaign quality, creator control, notifications, and supporter update capture.
+
+1. Campaign page layout improvements
+- Reduce the visual heaviness of the hero image.
+- Make the campaign image a shorter cinematic banner/card style.
+- Use object-fit: cover so the image crops neatly.
+- Improve spacing and readability on the public campaign page.
+- Split the long campaign story into clearer sections:
+  - The Vision
+  - Why This Project Exists
+  - What Funding Supports
+  - Long-Term Goal
+- Keep the page visually clean and easy to scan.
+- Make the reward/checkout CTA buttons more prominent.
+- Make the right-side funding/reward box sticky on desktop if possible.
+
+2. Creator campaign editing
+- Creators must be able to edit their own campaigns after creation.
+- Add an “Edit Campaign” button in the creator dashboard.
+- Creators should be able to update:
+  - title
+  - summary
+  - full story
+  - campaign image
+  - funding goal
+  - reward tiers
+  - Stripe payment links
+  - delivery estimate
+  - refund/delay policy
+  - transparency/fund-use section
+- If a campaign is already live, edits should either:
+  - save immediately for non-sensitive fields, or
+  - return campaign status to Pending Review for major changes such as funding goal, Stripe links, reward tiers, refund policy, or delivery date.
+
+3. Campaign updates feature
+- Add a “Post an Update” feature for creators.
+- Creators should be able to post updates to their own campaigns.
+- Updates should show publicly on the campaign page under a “Campaign Updates” section.
+- Each update should have:
+  - title
+  - message/body
+  - date posted
+- This allows creators to keep supporters informed without needing a full backer account system.
+
+4. Creator notification when campaign goes live
+- When an admin approves a campaign and status changes to Live, automatically notify the creator.
+- If real email sending is not configured yet, create a clear in-app notification and console log/email placeholder.
+- Preferred email subject:
+  “Your STARTeir campaign is now live”
+- The message should include:
+  - campaign title
+  - public campaign link
+  - reminder to test Stripe reward links before sharing publicly
+
+5. Follow campaign / Get updates feature
+- Keep the existing “Get campaign updates” email box.
+- Make sure submitted emails are stored against the correct campaign.
+- Add an admin/creator-visible list of follower emails for each campaign.
+- Add a simple export CSV button for campaign followers.
+- Add duplicate email handling so the same email is not added repeatedly.
+- Show a confirmation message after signup:
+  “You’re following this campaign. We’ll send you updates.”
+
+6. Testing the follow feature
+- Add a visible admin or creator dashboard section showing campaign followers.
+- This lets us confirm that emails submitted through the “Get updates” box are being stored properly.
+- For now, no real automated email sending is required, but structure the data so it can be connected to email later.
+
+7. Email sending preparation
+- Add a placeholder email service module that can later be connected to Resend, SendGrid, Mailgun, or another provider.
+- For now, log outgoing emails to console with:
+  - recipient
+  - subject
+  - message
+- Use this placeholder for:
+  - creator campaign approved notification
+  - follower confirmation email
+  - future campaign update emails
+
+8. Share campaign buttons
+- Add share buttons to public campaign pages:
+  - Copy link
+  - WhatsApp
+  - X/Twitter
+  - Facebook
+- Make these easy to use on mobile.
+
+9. Keep supporter checkout friction low
+- Do not require supporters to create accounts.
+- Supporters should still go directly from reward tier to Stripe checkout.
+- Keep the helper text:
+  “Payments are processed securely through Stripe. No STARTeir account is required to support this campaign.”
+
+Do not overbuild. Prioritise making the first real campaign look polished, editable, shareable, and trustworthy.
