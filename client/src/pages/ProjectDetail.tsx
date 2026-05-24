@@ -10,8 +10,10 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   CheckCircle2, Gift, ExternalLink, ImageIcon, Globe, Instagram,
   CalendarClock, ShieldCheck, Info, Bell, Copy, Share2, MessageCircle,
-  Megaphone, ChevronRight
+  Megaphone, ChevronRight, MapPin
 } from "lucide-react";
+import { SiTiktok } from "react-icons/si";
+import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -297,6 +299,59 @@ export default function ProjectDetail() {
                 </CardHeader>
               </Card>
 
+              {/* Creator — shown above rewards */}
+              <Card className="border border-border">
+                <CardContent className="pt-4 pb-4">
+                  <Link href={`/creator/${campaign.creatorId}`}>
+                    <div className="flex items-center gap-3 mb-3 hover:opacity-80 transition-opacity cursor-pointer">
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
+                          {creatorName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-semibold text-sm hover:text-primary transition-colors">{creatorName}</p>
+                        <p className="text-xs text-muted-foreground">Campaign Creator</p>
+                      </div>
+                    </div>
+                  </Link>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {(campaign as any).creatorInstagram && (
+                      <a
+                        href={(campaign as any).creatorInstagram.startsWith("http") ? (campaign as any).creatorInstagram : `https://instagram.com/${(campaign as any).creatorInstagram.replace(/^@/, "")}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+                        data-testid="link-creator-instagram">
+                        <Instagram className="w-3.5 h-3.5" /> Instagram
+                      </a>
+                    )}
+                    {(campaign as any).creatorTiktok && (
+                      <a
+                        href={(campaign as any).creatorTiktok.startsWith("http") ? (campaign as any).creatorTiktok : `https://tiktok.com/@${(campaign as any).creatorTiktok.replace(/^@/, "")}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+                        data-testid="link-creator-tiktok">
+                        <SiTiktok className="w-3 h-3" /> TikTok
+                      </a>
+                    )}
+                    {(campaign as any).creatorWebsite && (
+                      <a
+                        href={(campaign as any).creatorWebsite.startsWith("http") ? (campaign as any).creatorWebsite : `https://${(campaign as any).creatorWebsite}`}
+                        target="_blank" rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary transition-colors"
+                        data-testid="link-creator-website">
+                        <Globe className="w-3.5 h-3.5" /> Website
+                      </a>
+                    )}
+                  </div>
+                  <Link href={`/creator/${campaign.creatorId}`}
+                    className="mt-3 flex items-center gap-1 text-xs text-primary font-medium hover:underline"
+                    data-testid="link-view-creator-profile">
+                    View creator profile <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </CardContent>
+              </Card>
+
               {/* Rewards — prominent */}
               {rewards.length > 0 && (
                 <div className="space-y-3">
@@ -312,37 +367,6 @@ export default function ProjectDetail() {
                   ))}
                 </div>
               )}
-
-              {/* Creator */}
-              <Card className="border border-border">
-                <CardContent className="pt-4 pb-4">
-                  <div className="flex items-center gap-3 mb-2">
-                    <Avatar className="h-9 w-9">
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
-                        {creatorName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="font-semibold text-sm">{creatorName}</p>
-                      <p className="text-xs text-muted-foreground">Campaign Creator</p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-3 mt-2">
-                    {(campaign as any).creatorInstagram && (
-                      <a href={(campaign as any).creatorInstagram} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
-                        <Instagram className="w-3.5 h-3.5" /> Instagram
-                      </a>
-                    )}
-                    {(campaign as any).creatorWebsite && (
-                      <a href={(campaign as any).creatorWebsite} target="_blank" rel="noopener noreferrer"
-                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors">
-                        <Globe className="w-3.5 h-3.5" /> Website
-                      </a>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
 
               {/* Trust badge */}
               <div className="flex items-start gap-2 p-3 bg-secondary rounded-xl border border-primary/10 text-xs text-muted-foreground">

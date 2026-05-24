@@ -308,14 +308,16 @@ export default function StartCampaign() {
 
             {/* 3. Rewards */}
             <Card className="border-none shadow-xl shadow-black/5 overflow-hidden">
-              <div className="bg-primary/5 p-8 border-b border-primary/10 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-bold font-display flex items-center gap-2"><Gift className="w-5 h-5 text-primary" /> 3. Rewards</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Create reward tiers with Stripe payment links.</p>
+              <div className="bg-primary/5 p-8 border-b border-primary/10">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold font-display flex items-center gap-2"><Gift className="w-5 h-5 text-primary" /> 3. Rewards</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Add one or more reward tiers — each needs a Stripe payment link. You can add as many as you like.</p>
+                  </div>
+                  <Button type="button" variant="default" size="sm" className="flex-shrink-0 shadow-sm" onClick={() => setRewards(p => [...p, emptyReward()])}>
+                    <Plus className="w-4 h-4 mr-1" /> Add Reward
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => setRewards(p => [...p, emptyReward()])}>
-                  <Plus className="w-4 h-4 mr-1" /> Add Reward
-                </Button>
               </div>
               <CardContent className="p-8 space-y-6">
                 {rewards.length === 0 ? (

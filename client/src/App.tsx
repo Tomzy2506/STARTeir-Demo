@@ -14,6 +14,7 @@ import Signup from "@/pages/Signup";
 import Admin from "@/pages/Admin";
 import Onboarding from "@/pages/Onboarding";
 import ThankYou from "@/pages/ThankYou";
+import CreatorProfile from "@/pages/CreatorProfile";
 
 function Router() {
   return (
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/discover" component={Discover} />
       <Route path="/project/:id" component={ProjectDetail} />
+      <Route path="/creator/:id" component={CreatorProfile} />
       <Route path="/start" component={StartCampaign} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/login" component={Login} />

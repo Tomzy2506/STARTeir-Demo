@@ -254,6 +254,22 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     (req: any, res) => { if (req.user) req.session.userId = req.user.id; res.redirect("/onboarding"); }
   );
 
+  // ── Public Creator Profile ───────────────────────────────────────────────
+
+  app.get("/api/users/:id/profile", async (req, res) => {
+    const user = await storage.getUser(Number(req.params.id));
+    if (!user) return res.status(404).json({ message: "Not found" });
+    res.json({
+      id: user.id,
+      fullName: user.fullName,
+      brandName: user.brandName,
+      country: user.country,
+      instagram: user.instagram,
+      tiktok: user.tiktok,
+      website: user.website,
+    });
+  });
+
   // ── Campaign Routes ──────────────────────────────────────────────────────
 
   app.get(api.campaigns.list.path, async (req, res) => {
@@ -271,6 +287,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       ...campaign,
       creatorName: creator?.fullName || creator?.brandName || creator?.username || "Creator",
       creatorInstagram: creator?.instagram,
+      creatorTiktok: creator?.tiktok,
       creatorWebsite: creator?.website,
     });
   });
