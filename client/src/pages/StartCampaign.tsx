@@ -44,7 +44,7 @@ export default function StartCampaign() {
 
   const [form, setForm] = useState({
     title: "", category: "", description: "", fullStory: "",
-    goalAmount: "", imageUrl: "", transparencyInfo: "",
+    goalAmount: "", imageUrl: "", imageFit: "cover", transparencyInfo: "",
     deliveryDate: "", refundPolicy: "", termsAccepted: false,
   });
   const [imageTab, setImageTab] = useState<"upload" | "url">("upload");
@@ -79,6 +79,7 @@ export default function StartCampaign() {
         fullStory: existingCampaign.fullStory || "",
         goalAmount: existingCampaign.goalAmount ? String(existingCampaign.goalAmount) : "",
         imageUrl: existingCampaign.imageUrl || "",
+        imageFit: (existingCampaign as any).imageFit || "cover",
         transparencyInfo: existingCampaign.transparencyInfo || "",
         deliveryDate: existingCampaign.deliveryDate || "",
         refundPolicy: existingCampaign.refundPolicy || "",
@@ -115,7 +116,8 @@ export default function StartCampaign() {
       const payload = {
         title: form.title, category: form.category, description: form.description,
         fullStory: form.fullStory || undefined, goalAmount: Number(form.goalAmount),
-        imageUrl: form.imageUrl || undefined, transparencyInfo: form.transparencyInfo || undefined,
+        imageUrl: form.imageUrl || undefined, imageFit: form.imageFit,
+        transparencyInfo: form.transparencyInfo || undefined,
         deliveryDate: form.deliveryDate || undefined, refundPolicy: form.refundPolicy || undefined,
         rewards: cleanRewards.length ? cleanRewards : undefined,
         galleryImages: galleryImages.length ? galleryImages : undefined,
@@ -304,7 +306,7 @@ export default function StartCampaign() {
                     <div onClick={() => mainFileRef.current?.click()}
                       className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-violet-400 hover:bg-violet-50 transition-colors">
                       {isUploading ? <p className="text-violet-600 font-medium">Uploading...</p>
-                        : form.imageUrl?.startsWith("/uploads/") ? <p className="text-green-600 font-medium">✓ Image uploaded — click to replace</p>
+                        : (form.imageUrl?.startsWith("/uploads/") || form.imageUrl?.startsWith("/api/images/")) ? <p className="text-green-600 font-medium">✓ Image uploaded — click to replace</p>
                         : <><Upload className="w-10 h-10 text-gray-300 mx-auto mb-3" /><p className="text-gray-600 font-medium">Click to choose a photo</p><p className="text-sm text-gray-400 mt-1">JPG, PNG, WebP up to 10MB</p></>}
                     </div>
                   </>
@@ -314,11 +316,48 @@ export default function StartCampaign() {
                     onChange={e => setForm(f => ({ ...f, imageUrl: e.target.value }))} />
                 )}
                 {form.imageUrl && (
-                  <div className="w-full rounded-xl overflow-hidden bg-muted border">
-                    <img src={form.imageUrl} alt="Preview" className="w-full h-auto block"
-                      onError={e => (e.currentTarget.style.display = "none")} />
+                  <div className="w-full rounded-xl overflow-hidden bg-muted border aspect-[4/3] sm:aspect-[16/9] relative">
+                    <img
+                      src={form.imageUrl}
+                      alt="Preview"
+                      className={`absolute inset-0 w-full h-full ${
+                        { cover: "object-cover object-center", contain: "object-contain", top: "object-cover object-top", center: "object-cover object-center", bottom: "object-cover object-bottom" }[form.imageFit] ?? "object-cover"
+                      }`}
+                      onError={e => (e.currentTarget.style.display = "none")}
+                    />
                   </div>
                 )}
+
+                {/* Image fit controls */}
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-gray-700">
+                    Image fit <span className="text-gray-400 font-normal text-xs">(how the image fills the frame)</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { value: "cover",   label: "Cover" },
+                      { value: "contain", label: "Contain" },
+                      { value: "top",     label: "Top" },
+                      { value: "center",  label: "Center" },
+                      { value: "bottom",  label: "Bottom" },
+                    ].map(opt => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setForm(f => ({ ...f, imageFit: opt.value }))}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                          form.imageFit === opt.value
+                            ? "bg-violet-600 text-white border-violet-600"
+                            : "bg-white text-gray-600 border-gray-200 hover:border-violet-400 hover:text-violet-600"
+                        }`}
+                        data-testid={`button-fit-${opt.value}`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Cover fills the frame (may crop edges). Contain shows the full image with padding.</p>
+                </div>
 
                 {/* Gallery images */}
                 <div className="space-y-3 pt-2 border-t border-gray-100">

@@ -10,17 +10,129 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   CheckCircle2, Gift, ExternalLink, ImageIcon, Globe, Instagram,
   CalendarClock, ShieldCheck, Info, Bell, Copy, Share2, MessageCircle,
-  Megaphone, ChevronRight, MapPin
+  Megaphone, ChevronRight, ChevronLeft, MapPin
 } from "lucide-react";
 import { SiTiktok } from "react-icons/si";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { usePageMeta } from "@/lib/usePageMeta";
 import type { Reward, CampaignUpdate } from "@shared/schema";
+
+// ── Carousel ────────────────────────────────────────────────────────────────
+function CampaignCarousel({ images, fit }: { images: string[]; fit: string }) {
+  const [idx, setIdx] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const touchStartX = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const fitClass: Record<string, string> = {
+    cover:   "object-cover object-center",
+    contain: "object-contain",
+    top:     "object-cover object-top",
+    center:  "object-cover object-center",
+    bottom:  "object-cover object-bottom",
+  };
+  const imgFit = fitClass[fit] ?? "object-cover object-center";
+  const containBg = fit === "contain" ? "bg-black/5 dark:bg-white/5" : "";
+
+  function startTimer() {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setIdx(i => (i + 1) % images.length);
+    }, 7000);
+  }
+
+  useEffect(() => {
+    if (images.length <= 1 || paused) { if (timerRef.current) clearInterval(timerRef.current); return; }
+    startTimer();
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [images.length, paused]);
+
+  function go(n: number) {
+    setPaused(true);
+    setIdx((idx + n + images.length) % images.length);
+  }
+
+  function goTo(n: number) {
+    setPaused(true);
+    setIdx(n);
+  }
+
+  if (images.length === 0) {
+    return (
+      <div className="w-full rounded-2xl overflow-hidden bg-muted shadow-md aspect-[4/3] sm:aspect-[16/9] flex flex-col items-center justify-center text-muted-foreground gap-2">
+        <ImageIcon className="w-10 h-10 opacity-30" />
+        <p className="text-sm">No image yet</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full rounded-2xl overflow-hidden shadow-md aspect-[4/3] sm:aspect-[16/9] max-h-[480px] ${containBg} bg-muted`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={e => { touchStartX.current = e.touches[0].clientX; }}
+      onTouchEnd={e => {
+        const dx = e.changedTouches[0].clientX - touchStartX.current;
+        if (dx > 40) go(-1);
+        else if (dx < -40) go(1);
+      }}
+      data-testid="campaign-carousel"
+    >
+      {images.map((url, i) => (
+        <img
+          key={i}
+          src={url}
+          alt=""
+          loading={i === 0 ? "eager" : "lazy"}
+          className={`absolute inset-0 w-full h-full transition-opacity duration-500 ${imgFit} ${i === idx ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        />
+      ))}
+
+      {/* Left / right arrows — desktop only */}
+      {images.length > 1 && (
+        <>
+          <button
+            onClick={() => go(-1)}
+            className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/65 text-white rounded-full w-9 h-9 items-center justify-center transition-colors z-10 focus:outline-none"
+            aria-label="Previous image"
+            data-testid="button-carousel-prev"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => go(1)}
+            className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/65 text-white rounded-full w-9 h-9 items-center justify-center transition-colors z-10 focus:outline-none"
+            aria-label="Next image"
+            data-testid="button-carousel-next"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </>
+      )}
+
+      {/* Dot indicators */}
+      {images.length > 1 && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+          {images.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => goTo(i)}
+              className={`h-2 rounded-full transition-all focus:outline-none ${i === idx ? "bg-white w-5" : "bg-white/50 hover:bg-white/75 w-2"}`}
+              aria-label={`Go to image ${i + 1}`}
+              data-testid={`button-carousel-dot-${i}`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function ProjectDetail() {
   const [, params] = useRoute("/project/:id");
@@ -73,6 +185,14 @@ export default function ProjectDetail() {
   const creatorName: string = (campaign as any).creatorName || "Creator";
   const campaignUrl = typeof window !== "undefined" ? window.location.href : "";
 
+  // Build carousel images: main image first, then gallery
+  const galleryImages: string[] = (campaign as any).galleryImages ?? [];
+  const allImages: string[] = [
+    ...(campaign.imageUrl ? [campaign.imageUrl] : []),
+    ...galleryImages,
+  ];
+  const imageFit: string = (campaign as any).imageFit ?? "cover";
+
   function share(platform: string) {
     const title = campaign!.title;
     const url = campaignUrl;
@@ -110,28 +230,8 @@ export default function ProjectDetail() {
           {/* Left: Main content */}
           <div className="lg:col-span-2 space-y-8">
 
-            {/* Main image — natural aspect ratio */}
-            <div className="w-full rounded-2xl overflow-hidden bg-muted shadow-md">
-              {campaign.imageUrl
-                ? <img src={campaign.imageUrl} alt={campaign.title} className="w-full h-auto block" />
-                : (
-                  <div className="w-full h-48 flex flex-col items-center justify-center text-muted-foreground gap-2">
-                    <ImageIcon className="w-10 h-10 opacity-30" />
-                    <p className="text-sm">No image yet</p>
-                  </div>
-                )}
-            </div>
-
-            {/* Gallery images */}
-            {(campaign as any).galleryImages?.length > 0 && (
-              <div className="grid grid-cols-2 gap-3">
-                {((campaign as any).galleryImages as string[]).map((url, i) => (
-                  <div key={i} className="rounded-xl overflow-hidden bg-muted shadow-sm">
-                    <img src={url} alt={`${campaign.title} photo ${i + 2}`} className="w-full h-auto block" />
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* Carousel */}
+            <CampaignCarousel images={allImages} fit={imageFit} />
 
             {/* Stripe / backer notice */}
             <div className="flex items-start gap-3 bg-secondary border border-primary/15 rounded-xl p-4">
@@ -403,9 +503,13 @@ function RewardCard({ reward, campaignId }: { reward: Reward; campaignId: number
   return (
     <div className="rounded-xl border-2 border-border bg-card shadow-sm overflow-hidden hover:border-primary/50 hover:shadow-md transition-all group">
       {reward.imageUrl && (
-        <div className="w-full h-28 overflow-hidden bg-muted">
-          <img src={reward.imageUrl} alt={reward.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            onError={e => { e.currentTarget.parentElement!.style.display = "none"; }} />
+        <div className="w-full h-36 overflow-hidden bg-muted">
+          <img
+            src={reward.imageUrl}
+            alt={reward.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={e => { e.currentTarget.parentElement!.style.display = "none"; }}
+          />
         </div>
       )}
       <div className="p-4 space-y-2">

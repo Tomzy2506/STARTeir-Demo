@@ -1,0 +1,77 @@
+Please improve the image experience on the public campaign page and reward cards.
+
+Context:
+The creator can now upload/add images, but the current layout makes the main image too large vertically and the secondary images feel disconnected. I want the image area to feel more polished, controlled, and user-friendly.
+
+1. Main campaign image/gallery
+- Replace the current single large image layout with a campaign image carousel/gallery.
+- The carousel should support multiple images.
+- Users should be able to swipe/drag on mobile.
+- Add left/right arrows on desktop.
+- Add small dot indicators below the image.
+- Auto-slide every 7 seconds.
+- Pause auto-slide when the user hovers over the image or manually interacts with the carousel.
+- Keep the first image as the default hero image.
+
+2. Image frame sizing
+- The main campaign image area should have a controlled max size.
+- It should not become so tall that it dominates the whole page.
+- Use a clean cinematic frame, e.g. 16:9 or 4:3 depending on the layout.
+- Suggested desktop max height: around 420px–480px.
+- Suggested mobile max height: around 300px–360px.
+- The image should remain responsive and look good on mobile.
+
+3. Image fit controls for creators
+Add controls in the campaign creation/edit form so creators can choose how each image fits inside the frame:
+- Cover: fills the frame and crops edges if needed
+- Contain: shows the full image with background padding
+- Top focus
+- Center focus
+- Bottom focus
+
+Use these settings on the public campaign page so the creator can adjust how the image appears without needing to edit the image externally.
+
+4. Multiple campaign images
+Allow creators to add more than one campaign image URL.
+- Main image
+- Additional gallery images
+- Store these images with the campaign data.
+- On the public campaign page, display them in the carousel.
+
+If schema changes are needed, add a simple galleryImages field as an array of image URLs, or another simple structure that works with the existing app.
+
+5. Reward tier images
+Improve reward tier images too.
+- Each reward tier should optionally have an image URL.
+- Reward images should display in a controlled frame within the reward card.
+- Do not let reward images stretch awkwardly.
+- Use object-fit: cover by default.
+- Add the same image fit options if simple to implement:
+  - Cover
+  - Contain
+  - Center
+- Keep reward cards clean and not too tall.
+
+6. Campaign form updates
+In the create/edit campaign form, add:
+- Main image URL
+- Additional image URLs
+- Image fit setting for campaign gallery
+- Optional image URL per reward tier
+- Optional image fit setting per reward tier
+
+Make the UI simple. It can be repeatable input boxes or an “Add image” button.
+
+7. Public page layout
+- Keep the campaign gallery on the left/main content area.
+- Keep the funding/reward sidebar on the right.
+- Ensure the image carousel does not push the story too far down.
+- Make sure the page looks clean on mobile.
+
+8. Keep performance in mind
+- Use normal img tags and CSS object-fit.
+- Do not add heavy libraries unless already installed.
+- If possible, lazy-load non-primary images.
+
+Goal:
+The campaign page should feel more like a polished crowdfunding/product launch page. The images should help sell the campaign, not overwhelm the page.
