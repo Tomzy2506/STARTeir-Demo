@@ -59,18 +59,6 @@ function safeUser(user: any) {
   return safe;
 }
 
-// Detect if a major field changed that requires re-review
-function hasMajorChange(existing: any, updates: any): boolean {
-  if (updates.goalAmount !== undefined && updates.goalAmount !== existing.goalAmount) return true;
-  if (updates.refundPolicy !== undefined && updates.refundPolicy !== existing.refundPolicy) return true;
-  if (updates.deliveryDate !== undefined && updates.deliveryDate !== existing.deliveryDate) return true;
-  if (updates.rewards !== undefined) {
-    const oldLinks = ((existing.rewards ?? []) as any[]).map((r: any) => r.stripeLink).join(",");
-    const newLinks = ((updates.rewards ?? []) as any[]).map((r: any) => r.stripeLink).join(",");
-    if (oldLinks !== newLinks) return true;
-  }
-  return false;
-}
 
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
   app.use(
@@ -276,9 +264,13 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
   app.get(api.campaigns.get.path, async (req, res) => {
     const campaign = await storage.getCampaign(Number(req.params.id));
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-    const creator = await storage.getUser(campaign.creatorId);
+    const [creator, backerCount] = await Promise.all([
+      storage.getUser(campaign.creatorId),
+      storage.getBackerCount(Number(req.params.id)),
+    ]);
     res.json({
       ...campaign,
+      backerCount,
       creatorName: creator?.fullName || creator?.brandName || creator?.username || "Creator",
       creatorInstagram: creator?.instagram,
       creatorTiktok: creator?.tiktok,
@@ -307,25 +299,20 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     if (!campaign) return res.status(404).json({ message: "Not found" });
     if (campaign.creatorId !== req.session.userId) return res.status(403).json({ message: "Forbidden" });
 
-    let updates = { ...req.body };
+    const updates = { ...req.body };
 
-    // If campaign is live and major fields changed, revert to pending review
-    if (campaign.status === "approved" && hasMajorChange(campaign, updates)) {
-      updates.status = "pending";
-    }
+    // Live campaigns stay live — never revert an approved campaign to pending via a creator edit
+    if (campaign.status === "approved") delete updates.status;
 
     const updated = await storage.updateCampaign(id, updates);
 
-    // Notify admin if newly submitted for review
-    if (
-      (updates.status === "pending" || req.body.status === "pending") &&
-      campaign.status !== "pending"
-    ) {
+    // Notify admin only on first-time submission for review
+    if (req.body.status === "pending" && campaign.status !== "pending" && campaign.status !== "approved") {
       const creator = await storage.getUser(req.session.userId);
       sendAdminCampaignNotification(campaign.title, creator?.username || "Unknown", campaign.id).catch(() => {});
     }
 
-    res.json({ ...updated, requiresReview: updates.status === "pending" && campaign.status === "approved" });
+    res.json({ ...updated, requiresReview: false });
   });
 
   // ── Campaign Followers ───────────────────────────────────────────────────

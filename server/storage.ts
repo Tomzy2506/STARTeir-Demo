@@ -42,6 +42,8 @@ export interface IStorage {
   createCampaignUpdate(data: { campaignId: number; title: string; body: string }): Promise<CampaignUpdate>;
   getCampaignUpdates(campaignId: number): Promise<CampaignUpdate[]>;
 
+  getBackerCount(campaignId: number): Promise<number>;
+
   // Persistent image storage
   saveImage(data: string, mimeType: string): Promise<number>;
   getImage(id: number): Promise<{ data: string; mimeType: string } | undefined>;

@@ -43,6 +43,8 @@ export const campaigns = pgTable("campaigns", {
   rewards: jsonb("rewards").$type<Reward[]>(),
   galleryImages: jsonb("gallery_images").$type<string[]>(),
   imageFit: text("image_fit").default("cover"),
+  timeline: jsonb("timeline").$type<{ title: string; date: string; description: string }[]>(),
+  endDate: text("end_date"),
   deliveryDate: text("delivery_date"),
   refundPolicy: text("refund_policy"),
   status: text("status").default("draft").notNull(),

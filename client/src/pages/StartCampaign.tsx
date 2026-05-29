@@ -10,7 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLocation, useSearch } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Upload, Link, Plus, Trash2, Gift, ImageIcon, ShieldCheck, Info, AlertTriangle } from "lucide-react";
+import { Loader2, Upload, Link, Plus, Trash2, Gift, ImageIcon, ShieldCheck, Info, Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import type { Reward, Campaign } from "@shared/schema";
@@ -22,7 +22,8 @@ function emptyReward(): RewardDraft {
   return { title: "", description: "", stripeLink: "", imageUrl: "", _imageTab: "upload", _uploading: false };
 }
 
-const MAJOR_FIELDS = ["goalAmount", "refundPolicy", "deliveryDate"];
+type TimelineDraft = { title: string; date: string; description: string };
+function emptyTimelineItem(): TimelineDraft { return { title: "", date: "", description: "" }; }
 
 export default function StartCampaign() {
   const search = useSearch();
@@ -45,8 +46,9 @@ export default function StartCampaign() {
   const [form, setForm] = useState({
     title: "", category: "", description: "", fullStory: "",
     goalAmount: "", imageUrl: "", imageFit: "cover", transparencyInfo: "",
-    deliveryDate: "", refundPolicy: "", termsAccepted: false,
+    deliveryDate: "", refundPolicy: "", endDate: "", termsAccepted: false,
   });
+  const [timeline, setTimeline] = useState<TimelineDraft[]>([]);
   const [imageTab, setImageTab] = useState<"upload" | "url">("upload");
   const [isUploading, setIsUploading] = useState(false);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
@@ -83,6 +85,7 @@ export default function StartCampaign() {
         transparencyInfo: existingCampaign.transparencyInfo || "",
         deliveryDate: existingCampaign.deliveryDate || "",
         refundPolicy: existingCampaign.refundPolicy || "",
+        endDate: (existingCampaign as any).endDate || "",
         termsAccepted: true,
       });
       const existingRewards: RewardDraft[] = ((existingCampaign.rewards ?? []) as Reward[]).map(r => ({
@@ -93,34 +96,25 @@ export default function StartCampaign() {
       setRewards(existingRewards);
       if (existingCampaign.imageUrl) setImageTab("url");
       if ((existingCampaign as any).galleryImages?.length) setGalleryImages((existingCampaign as any).galleryImages);
+      if ((existingCampaign as any).timeline?.length) setTimeline((existingCampaign as any).timeline);
       setPopulated(true);
     }
   }, [existingCampaign, populated]);
 
-  // Detect if the pending edits include major changes (for live campaigns)
-  const isLiveCampaign = existingCampaign?.status === "approved";
-  function willRequireReview(): boolean {
-    if (!isLiveCampaign || !existingCampaign) return false;
-    if (Number(form.goalAmount) !== existingCampaign.goalAmount) return true;
-    if (form.refundPolicy !== (existingCampaign.refundPolicy ?? "")) return true;
-    if (form.deliveryDate !== (existingCampaign.deliveryDate ?? "")) return true;
-    const oldLinks = ((existingCampaign.rewards ?? []) as Reward[]).map(r => r.stripeLink).join(",");
-    const newLinks = rewards.map(r => r.stripeLink).join(",");
-    if (oldLinks !== newLinks) return true;
-    return false;
-  }
-
   const createMutation = useMutation({
     mutationFn: async (status: "draft" | "pending") => {
       const cleanRewards = rewards.filter(r => r.title.trim()).map(({ title, description, stripeLink, imageUrl }) => ({ title, description, stripeLink, imageUrl }));
+      const cleanTimeline = timeline.filter(t => t.title.trim()).map(({ title, date, description }) => ({ title, date, description }));
       const payload = {
         title: form.title, category: form.category, description: form.description,
         fullStory: form.fullStory || undefined, goalAmount: Number(form.goalAmount),
         imageUrl: form.imageUrl || undefined, imageFit: form.imageFit,
         transparencyInfo: form.transparencyInfo || undefined,
         deliveryDate: form.deliveryDate || undefined, refundPolicy: form.refundPolicy || undefined,
+        endDate: form.endDate || undefined,
         rewards: cleanRewards.length ? cleanRewards : undefined,
         galleryImages: galleryImages.length ? galleryImages : undefined,
+        timeline: cleanTimeline.length ? cleanTimeline : undefined,
         status,
       };
       if (isEditing) {
@@ -128,15 +122,10 @@ export default function StartCampaign() {
       }
       return apiRequest("POST", "/api/campaigns", { ...payload, creatorId: user!.id });
     },
-    onSuccess: async (res: any, status) => {
+    onSuccess: (_res: any, status) => {
       queryClient.invalidateQueries({ queryKey: ["/api/campaigns"] });
       if (isEditing) {
-        const data = await res.json().catch(() => ({}));
-        if (data.requiresReview) {
-          toast({ title: "Changes saved — back under review", description: "Your major changes require re-approval. We'll notify you when it's live again." });
-        } else {
-          toast({ title: "Campaign updated", description: "Your changes have been saved." });
-        }
+        toast({ title: "Campaign updated", description: "Your changes have been saved." });
       } else {
         if (status === "draft") {
           toast({ title: "Draft saved", description: "You can submit it for review from your dashboard." });
@@ -189,7 +178,6 @@ export default function StartCampaign() {
   }
 
   const canSubmit = form.title && form.category && form.description && form.goalAmount && form.termsAccepted;
-  const showReviewWarning = isEditing && isLiveCampaign && willRequireReview();
 
   if (isEditing && !populated && !existingCampaign) {
     return (
@@ -223,17 +211,6 @@ export default function StartCampaign() {
               <div>
                 <p className="text-sm font-medium text-blue-800">STARTeir Pilot Platform</p>
                 <p className="text-sm text-blue-700 mt-0.5">Payments are processed securely through Stripe. Your project will be reviewed before going live.</p>
-              </div>
-            </div>
-          )}
-
-          {/* Re-review warning for live campaigns */}
-          {showReviewWarning && (
-            <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
-              <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-medium text-amber-800">Changes require re-approval</p>
-                <p className="text-sm text-amber-700 mt-0.5">You've changed the funding goal, reward Stripe links, delivery date, or refund policy. Saving will pause your campaign and send it back for admin review before it goes live again.</p>
               </div>
             </div>
           )}
@@ -457,18 +434,84 @@ export default function StartCampaign() {
               </CardContent>
             </Card>
 
-            {/* 4. Timeline & Policy */}
+            {/* 4. Project Timeline */}
             <Card className="border-none shadow-xl shadow-black/5 overflow-hidden">
               <div className="bg-primary/5 p-8 border-b border-primary/10">
-                <h2 className="text-xl font-bold font-display">4. Timeline & Policy</h2>
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-bold font-display flex items-center gap-2"><Clock className="w-5 h-5 text-primary" /> 4. Project Timeline</h2>
+                    <p className="text-sm text-muted-foreground mt-1">Show backers what happens after the campaign. Add 3–5 steps like launch, production, and delivery.</p>
+                  </div>
+                  <Button type="button" variant="default" size="sm" className="flex-shrink-0 shadow-sm"
+                    onClick={() => setTimeline(p => [...p, emptyTimelineItem()])} data-testid="button-add-timeline">
+                    <Plus className="w-4 h-4 mr-1" /> Add Step
+                  </Button>
+                </div>
+              </div>
+              <CardContent className="p-8 space-y-4">
+                {timeline.length === 0 ? (
+                  <div className="text-center py-8 rounded-xl border-2 border-dashed border-gray-200">
+                    <Clock className="w-10 h-10 text-gray-300 mx-auto mb-3" />
+                    <p className="text-gray-500 font-medium">No timeline steps yet</p>
+                    <Button type="button" variant="outline" size="sm" className="mt-4"
+                      onClick={() => setTimeline(p => [...p, emptyTimelineItem()])}>
+                      <Plus className="w-4 h-4 mr-1" /> Add first step
+                    </Button>
+                  </div>
+                ) : timeline.map((item, idx) => (
+                  <div key={idx} className="rounded-xl border border-gray-200 bg-gray-50/50 p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Step {idx + 1}</span>
+                      <button type="button" onClick={() => setTimeline(p => p.filter((_, i) => i !== idx))}
+                        className="text-red-400 hover:text-red-600 p-1 rounded" data-testid={`button-remove-timeline-${idx}`}>
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold uppercase text-gray-500">Step Title</Label>
+                        <Input placeholder="e.g. Production begins" value={item.title}
+                          onChange={e => setTimeline(p => p.map((t, i) => i === idx ? { ...t, title: e.target.value } : t))}
+                          data-testid={`input-timeline-title-${idx}`} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-semibold uppercase text-gray-500">Estimated Date</Label>
+                        <Input type="month" value={item.date}
+                          onChange={e => setTimeline(p => p.map((t, i) => i === idx ? { ...t, date: e.target.value } : t))}
+                          data-testid={`input-timeline-date-${idx}`} />
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-semibold uppercase text-gray-500">Short Description <span className="text-gray-400 font-normal normal-case">(optional)</span></Label>
+                      <Input placeholder="Brief note about this step..." value={item.description}
+                        onChange={e => setTimeline(p => p.map((t, i) => i === idx ? { ...t, description: e.target.value } : t))}
+                        data-testid={`input-timeline-desc-${idx}`} />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* 5. Timeline & Policy */}
+            <Card className="border-none shadow-xl shadow-black/5 overflow-hidden">
+              <div className="bg-primary/5 p-8 border-b border-primary/10">
+                <h2 className="text-xl font-bold font-display">5. Dates & Policy</h2>
                 <p className="text-sm text-muted-foreground">Help backers understand what to expect.</p>
               </div>
               <CardContent className="p-8 space-y-6">
-                <div className="space-y-2">
-                  <Label>Estimated Delivery Date</Label>
-                  <Input type="month" className="h-11" value={form.deliveryDate}
-                    onChange={e => setForm(f => ({ ...f, deliveryDate: e.target.value }))} data-testid="input-delivery" />
-                  <p className="text-xs text-muted-foreground">When do you expect to deliver rewards to backers?</p>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label>Campaign End Date <span className="text-gray-400 text-xs">(optional)</span></Label>
+                    <Input type="date" className="h-11" value={form.endDate}
+                      onChange={e => setForm(f => ({ ...f, endDate: e.target.value }))} data-testid="input-end-date" />
+                    <p className="text-xs text-muted-foreground">Shows a countdown on your public page.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Estimated Delivery Date <span className="text-gray-400 text-xs">(optional)</span></Label>
+                    <Input type="month" className="h-11" value={form.deliveryDate}
+                      onChange={e => setForm(f => ({ ...f, deliveryDate: e.target.value }))} data-testid="input-delivery" />
+                    <p className="text-xs text-muted-foreground">When do you expect to deliver rewards to backers?</p>
+                  </div>
                 </div>
                 <div className="space-y-2">
                   <Label>Refund & Delay Policy</Label>
@@ -483,7 +526,7 @@ export default function StartCampaign() {
               </CardContent>
             </Card>
 
-            {/* 5. Terms */}
+            {/* 6. Terms */}
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
               <div className="flex items-start gap-3">
                 <input type="checkbox" id="terms" checked={form.termsAccepted}
@@ -492,7 +535,7 @@ export default function StartCampaign() {
                 <Label htmlFor="terms" className="cursor-pointer text-sm text-gray-700 leading-relaxed">
                   <ShieldCheck className="w-4 h-4 text-primary inline mr-1.5 mb-0.5" />
                   I confirm that the information provided is accurate and that I am responsible for delivering rewards to supporters.
-                  {isEditing && " I understand that major changes to a live campaign require admin re-approval."}
+                  {isEditing && " I understand my campaign details will be updated immediately."}
                 </Label>
               </div>
             </div>
@@ -511,7 +554,7 @@ export default function StartCampaign() {
                     onClick={() => { setSubmitMode("pending"); createMutation.mutate("pending"); }}
                     data-testid="button-save-changes">
                     {createMutation.isPending && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
-                    {showReviewWarning ? "Save & Re-submit for Review" : "Save Changes"}
+                    Save Changes
                   </Button>
                 </>
               ) : (

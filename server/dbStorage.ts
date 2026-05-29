@@ -178,6 +178,11 @@ export class DatabaseStorage implements IStorage {
     return rows.map(r => ({ ...r, createdAt: r.createdAt.toISOString() })).reverse();
   }
 
+  async getBackerCount(campaignId: number): Promise<number> {
+    const rows = await db.select({ id: backings.id }).from(backings).where(eq(backings.campaignId, campaignId));
+    return rows.length;
+  }
+
   async saveImage(data: string, mimeType: string): Promise<number> {
     const [img] = await db.insert(storedImages).values({ data, mimeType }).returning({ id: storedImages.id });
     return img.id;
