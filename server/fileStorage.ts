@@ -210,4 +210,14 @@ export class FileStorage implements IStorage {
       .filter(u => u.campaignId === campaignId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
+
+  async saveImage(_data: string, _mimeType: string): Promise<number> {
+    throw new Error("saveImage not supported in FileStorage");
+  }
+
+  async getImage(_id: number): Promise<{ data: string; mimeType: string } | undefined> {
+    return undefined;
+  }
+
+  async fixEphemeralImageUrls(): Promise<void> {}
 }
