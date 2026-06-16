@@ -210,8 +210,4 @@ export class FileStorage implements IStorage {
       .filter(u => u.campaignId === campaignId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
-
-  async getBackerCount(_campaignId: number): Promise<number> {
-    return 0;
-  }
 }
